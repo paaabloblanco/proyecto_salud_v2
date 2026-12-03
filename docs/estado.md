@@ -3,7 +3,7 @@
 _Última actualización: 2026-12-03_
 
 ## 👉 Dónde estamos
-**v0.1, paso 4 a medias.** Las plantillas están hechas; falta la ruta `POST /plan` en `app/main.py` (la escribe el usuario).
+**v0.1: el PASO 4 está terminado.** El formulario envía la semana y la página muestra los objetivos de cada día (todavía sin IA). Lo siguiente es el **paso 5** (modelo Pydantic del plan de la IA).
 
 ## Hecho
 - **Paso 0:** repositorio git y GitHub, `.venv`, `requirements.txt` con versiones fijadas, `.gitignore`, `.env.example`, `README.md` y la ruta `GET /`.
@@ -19,17 +19,15 @@ _Última actualización: 2026-12-03_
   - `Rango` (`minimo`, `maximo`, con `maximo >= minimo`).
   - `ObjetivoDiaGporKg` (la regla) con `calcular_gramos(peso_kg, tipo_dia) -> ObjetivoDiaGramos` (crea un objeto nuevo; la grasa se copia con `model_copy()`).
   - `REGLAS_POR_DIA`: `TipoDia → ObjetivoDiaGporKg`, con fuentes y "PENDIENTE DE VALIDAR POR UN DIETISTA-NUTRICIONISTA".
-- **Paso 4 (parte de Claude):** `app/templates/base.html`, `formulario.html` (7 días + peso) y `resultados.html`. `GET /` muestra el formulario.
-- **Tests: 39 pasando** (modelos 17, calendario 6, reglas 14, rutas 2).
+- **Paso 4:** plantillas `base.html`, `formulario.html` (7 días + peso) y `resultados.html` (Claude); ruta `POST /plan` en `app/main.py` (usuario): `request.form()` → 7 `Dia` (hora vacía → `None` con `or None`) → `Semana` → `clasificar_semana` → `REGLAS_POR_DIA[tipo].calcular_gramos(...)` → `resultados.html`.
+- **Tests: 43 pasando** (modelos 17, calendario 6, reglas 14, rutas 6).
 
-## Siguiente: paso 4, la ruta `POST /plan` (usuario)
-`formulario → Semana → clasificar_semana → calcular_gramos para cada día → resultados.html`.
-Hay un `TODO` en `app/main.py` con lo que debe devolver. Lleva su test en `tests/test_rutas.py`.
+## Siguiente: paso 5, modelo del plan de la IA (juntos)
+Diseñar con Pydantic cómo es el plan que devolverá la IA (días → comidas → alimentos/cantidades) y validarlo con un JSON de ejemplo escrito a mano. Aquí se decide lo de `extra="forbid"`.
 
 ## Pasos que quedan en v0.1
 | # | Paso | Quién |
 |---|---|---|
-| 4 | Ruta `POST /plan` que muestra los días clasificados y sus objetivos (sin IA) | usuario |
 | 5 | Modelo Pydantic del plan (la salida de la IA), validado con un JSON de ejemplo | juntos |
 | 6 | `app/ia.py`: prompt + `client.messages.parse(output_format=...)` + un reintento si la validación falla (tests con mock) | Claude, explicándolo |
 | 6b | Gustos por rechazo: modelo de los rechazados (p. ej. `list[str]`), campos ocultos, ruta para regenerar y su hueco en el prompt | juntos |
@@ -37,12 +35,14 @@ Hay un `TODO` en `app/main.py` con lo que debe devolver. Lleva su test en `tests
 | 8 | Límites de seguridad: alergias o condiciones médicas → recomendar acudir a un profesional | juntos |
 
 ## Pendientes pequeños
+- **Errores de validación en `POST /plan` → error 500:** un peso fuera de 30–200 o un partido/entreno sin hora lanzan `ValidationError` y nadie lo captura. Mostrar un mensaje claro en el formulario (se puede tratar en el paso 8 o antes).
 - **`extra="forbid"`** (`model_config = ConfigDict(extra="forbid")`): decidir si se usa en las reglas y en el modelo del plan de la IA (paso 5). Apuntarlo en `decisiones.md`.
 - Un comentario en `Rango` que explique por qué se acepta 6–6 (usuario).
 - Un porcentaje > 100 (`Rango(minimo=20, maximo=150)`) hoy se acepta.
 - `app/modelos.py:28`: rellenar `# Límites del peso: mínimo ___ porque ___` y aplicar PEP 8 (usuario).
 
 ## Lecciones aprendidas
+- **Revisión del paso 4 (2026-12-03):** el fallo puesto se escapó: un test buscaba `"372–496"` con `in`, pero ese rango sale también en el día de partido, así que pasaba aunque el lunes se clasificara mal. Se arregló con `.count(...) == 2`. No aceptar un test que no se entiende.
 - **Revisiones:** "todo ok" no basta; responder siempre las 4 preguntas. Para cada test, preguntarse qué cambio del código lo haría fallar (un test que no puede fallar no sirve).
 - `=` con objetos no copia: pone otra etiqueta al mismo objeto. Para copiar un modelo de Pydantic, `model_copy()`.
 - Pydantic valida al **crear** el objeto, no al cambiar un campo después: mejor crear objetos nuevos.
@@ -52,6 +52,7 @@ Hay un `TODO` en `app/main.py` con lo que debe devolver. Lleva su test en `tests
 ## Problemas / notas
 - **Guardar antes de probar:** un ● en la pestaña de VS Code significa cambios sin guardar.
 - **Usar el `.venv`:** con el Python del sistema no está `pytest`.
+- **Arrancar uvicorn** en el terminal de VS Code con el `.venv` activo (`.venv\Scripts\activate`), no con `!` (bloquea la sesión). Si algo falla al pulsar un botón, el error completo sale en ese terminal: leer la última línea.
 - **Imports:** dentro de `app/` se importa siempre con `app.`. Todo se ejecuta desde la raíz (`pytest`, `uvicorn app.main:app --reload`), nunca con el botón ▶ del editor.
 - En la consola de Windows las tildes salen como `D�a`; el archivo está bien.
 - `git commit` está bloqueado para Claude: los commits los hace el usuario con `!`.
