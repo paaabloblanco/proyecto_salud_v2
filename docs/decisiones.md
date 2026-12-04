@@ -124,3 +124,29 @@ Formato: fecha, decisión, porqué. Las decisiones se añaden al final y no se b
 ## 2026-12-04. Calendario con sesiones y carga del día (paso 4b)
 **Decisión:** un día tiene de 0 a 3 sesiones (normalmente 1 o 2). Cada sesión tiene tipo (pista, gimnasio o partido), hora, duración en minutos e intensidad. La intensidad se da en 3 niveles (suave, media o fuerte) o, si el jugador lo prefiere, en RPE de 1 a 10, que se convierte en 1–3 suave, 4–6 media y 7–10 fuerte. La clasificación sigue esta prioridad: partido > día antes de partido > carga del día según sus sesiones (baja, media, alta o muy alta) > descanso (0 sesiones). Bandas de hidratos provisionales: baja 3–5 g/kg (ACSM ligera), media 4–6 (inferencia), alta 5–7 (ACSM moderada) y muy alta 7–10 (SEÑ 2025 y ACSM, 2–3 h/día). Se hace ahora, antes del paso 5. Sustituye a los tipos "entreno fuerte" y "entreno suave" y a la decisión del 2026-11-12 de que la hora no se usa (la hora se sigue sin usar para clasificar, pero ya es de cada sesión).
 **Porqué:** en la vida real de un jugador hay días con gimnasio y pista, y "fuerte o suave" se queda corto. Un microciclo típico tiene MD+1 medio, MD-4 y MD-3 fuertes, MD-2 medio y MD-1 suave. Tres niveles son fáciles de rellenar, y el RPE es la escala de carga habitual en futsal, para quien quiera más precisión. Hacerlo antes del paso 5 evita rehacer el plan de la IA y los horarios de las comidas, que dependen del modelo del día. La conversión de RPE, la regla de combinación de sesiones y las bandas media y muy alta son propuestas propias y están en el dossier para el dietista (V22–V25).
+
+## 2026-12-04. Se elimina el presupuesto
+**Decisión:** la app no tendrá presupuesto ni tabla de precios. Sustituye a las decisiones del 2026-11-12 y del 2026-11-23 sobre el presupuesto. La lista de la compra se mantiene en v0.3, pero solo con cantidades.
+**Porqué:** aporta poco frente a lo que cuesta. Exige mantener precios reales por país o tienda, distinguir el precio del paquete del de la cantidad usada y actualizarlos, y no mejora la calidad nutricional del plan, que es lo que diferencia a la app.
+
+## 2026-12-04. Revisión externa de CLAUDE.md: qué se adopta y qué no
+**Se adopta:**
+- Validación en el servidor en cada petición (los campos ocultos no son de fiar) y filtro antes de cada generación y regeneración.
+- La respuesta de la IA como entrada no confiable.
+- Las explicaciones al jugador salen del motor de reglas.
+- Una definición de terminado, que incluye no afirmar nunca que un test pasa sin ejecutarlo.
+- Los comandos del proyecto en CLAUDE.md.
+- Nunca poner fallos a propósito en código de seguridad.
+- Ningún jugador real usa la app hasta la validación del dietista.
+
+**No se adopta:**
+- No usar el peso hasta la validación: impediría probar la app, y la salvaguarda real es que no haya usuarios reales antes.
+- Un estado `unknown` en la clasificación: los modelos ya rechazan los datos incompletos al entrar.
+- Separar CLAUDE.md en varios documentos: con unas 100 líneas, son más archivos que mantener sincronizados. Se revisará si pasa de ~150 líneas.
+- Eliminar los fallos puestos a propósito: es el método de aprendizaje elegido y ya tiene salvaguardas (solo en bloques de revisión, revelación en la misma sesión y antes del commit).
+
+**Porqué:** se adopta lo que da seguridad o calidad a bajo coste y se descarta lo que añade burocracia o frena el desarrollo sin reducir riesgos reales.
+
+## 2026-12-04. Hidratación desde v0.1 (pasos 4c y 7b)
+**Decisión:** la hidratación pasa de v0.4 a v0.1. El motor de reglas genera, para cada sesión, una orientación antes (**5–7 mL/kg** entre 4 y 2 h antes), durante (beber según la sed en cada cambio, con perder menos del 2 % como referencia) y después (reponer con agua y algo salado). La base diaria se muestra como "unos 2–2,5 L de agua total al día, contando la de los alimentos". Al final de v0.1 se añade una calculadora de pesaje en una página aparte.
+**Porqué:** es importante para el rendimiento y es determinista: reglas por peso y por sesión, sin IA. Encaja en "el código calcula". Se elige el 5–7 mL/kg de la UEFA frente al 5–10 de ACSM por ser específico del fútbol y más prudente. La base de la EFSA cambia según el sexo (2,5 L en hombres y 2,0 L en mujeres), así que se da el rango para no pedir el sexo. "Según la sed" durante el partido se apoya en los datos de futsal de élite (García-Jiménez 2015: déficit de ~1 % bebiendo libremente gracias a los cambios ilimitados). No se da ninguna cifra de sodio porque ninguna guía la fija. La calculadora va al final porque no bloquea la IA. Todo queda pendiente de validar por el dietista.

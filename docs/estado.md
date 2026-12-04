@@ -32,6 +32,9 @@ Un día pasa de "una actividad" a "de 0 a 3 sesiones". Cada sesión: tipo (pista
 4. Formulario con hasta 3 sesiones por día y la ruta adaptada (Claude el HTML, usuario la ruta).
 5. Adaptar los tests que se rompan.
 
+## Paso 4c: hidratación por sesión (después del 4b)
+Para cada sesión: **antes**, 5–7 mL/kg entre 4 y 2 h antes de la hora de inicio (UEFA 2021); **durante**, beber según la sed en cada cambio; **después**, reponer con agua y una comida con algo salado. Base diaria: "unos 2–2,5 L de agua total al día, contando la de los alimentos" (EFSA 2010). Función de reglas (usuario) + mostrarla en la página (Claude). Las cifras están pendientes del dietista (dossier, sección 10 y V19).
+
 ## Después: paso 5, modelo del plan de la IA (juntos)
 Diseñar con Pydantic cómo es el plan que devolverá la IA (días → comidas → alimentos/cantidades) y validarlo con un JSON de ejemplo escrito a mano. Aquí se decide lo de `extra="forbid"`.
 
@@ -43,6 +46,7 @@ Diseñar con Pydantic cómo es el plan que devolverá la IA (días → comidas �
 | 6 | `app/ia.py`: prompt + `client.messages.parse(output_format=...)` + un reintento si la validación falla (tests con mock) | Claude, explicándolo |
 | 6b | Gustos por rechazo: modelo de los rechazados (p. ej. `list[str]`), campos ocultos, ruta para regenerar y su hueco en el prompt | juntos |
 | 7 | `app/planificador.py` (calendario → reglas → IA) + `plan.html` con el plan, el motivo de cada ajuste y el aviso visible. Aquí se comprueba la grasa (% de la energía del menú) | usuario el planificador, Claude el HTML |
+| 7b | Calculadora de pesaje (página aparte): `peso_antes_kg`, `peso_despues_kg` y `bebido_l` → sudor perdido, % del peso perdido y litros a reponer (× 1,25–1,5). Con validación de entradas raras | usuario la lógica, Claude el HTML |
 
 ## Pendientes pequeños
 - **Errores de validación en `POST /plan` → error 500:** un peso fuera de 30–200 o un partido/entreno sin hora lanzan `ValidationError` y nadie lo captura. Mostrar un mensaje claro en el formulario (paso 5b).
