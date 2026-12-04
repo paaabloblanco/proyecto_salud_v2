@@ -7,8 +7,10 @@
 {% set etiquetas = {
   "partido": "Partido",
   "dia_antes_partido": "Día antes de partido",
-  "entreno_fuerte": "Entreno fuerte",
-  "entreno_suave": "Entreno suave",
+  "carga_muy_alta": "Carga muy alta",
+  "carga_alta": "Carga alta",
+  "carga_media": "Carga media",
+  "carga_baja": "Carga baja",
   "descanso": "Descanso",
 } %}
 <h2>Objetivos de tu semana ({{ semana.peso_kg }} kg)</h2>
@@ -19,7 +21,9 @@
   <tr>
     <td>
       {{ nombres[loop.index0] }}
-      {% if dia.hora is not none %}<br><span class="motivo">{{ dia.hora.strftime("%H:%M") }}</span>{% endif %}
+      {% for sesion in dia.sesiones %}
+      <br><span class="motivo">{{ sesion.hora.strftime("%H:%M") }} {{ sesion.tipo }} · {{ sesion.duracion_min }} min · {{ sesion.nivel() }}</span>
+      {% endfor %}
     </td>
     <td>
       {{ etiquetas[objetivo.tipo_dia] }}

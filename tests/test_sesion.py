@@ -1,64 +1,50 @@
 import pytest
 from pydantic import ValidationError
 from app.modelos import Sesion, Intensidad, TipoSesion
+from tests.ayudas import sesion
 
 
-def sesion_valida() -> dict:
-    """Una sesión correcta. Cada test copia esto y cambia lo que quiere romper."""
-    return {"tipo": "pista", "hora": "19:00", "duracion_min": 90, "intensidad": "media"}
-
-
-def test_sesion_valida_se_crea():
-    sesion = Sesion(**sesion_valida())
-    assert sesion.tipo is TipoSesion.PISTA
-    assert sesion.nivel() is Intensidad.MEDIA
+def test_sesion_correcta_se_crea():
+    creada = Sesion(**sesion())
+    assert creada.tipo is TipoSesion.PISTA
+    assert creada.nivel() is Intensidad.MEDIA
 
 
 def test_tipo_inventado_falla():
-    datos = sesion_valida() | {"tipo": "piscina"}
     with pytest.raises(ValidationError):
-        Sesion(**datos)
+        Sesion(**sesion(tipo="piscina"))
 
 
 def test_sin_hora_falla():
-    datos = sesion_valida()
-    del datos["hora"]
     with pytest.raises(ValidationError):
-        Sesion(**datos)
+        Sesion(**sesion(hora=None))
 
 
 @pytest.mark.parametrize("duracion", [0, -30, 361, 5400])
 def test_duracion_fuera_de_limites_falla(duracion):
-    datos = sesion_valida() | {"duracion_min": duracion}
     with pytest.raises(ValidationError):
-        Sesion(**datos)
+        Sesion(**sesion(duracion=duracion))
 
 
 @pytest.mark.parametrize("duracion", [1, 360])
 def test_duracion_en_el_limite_pasa(duracion):
-    datos = sesion_valida() | {"duracion_min": duracion}
-    assert Sesion(**datos).duracion_min == duracion
+    assert Sesion(**sesion(duracion=duracion)).duracion_min == duracion
 
 
 def test_sin_intensidad_ni_rpe_falla():
-    datos = sesion_valida()
-    del datos["intensidad"]
-    with pytest.raises(ValidationError):
-        Sesion(**datos)
+    with pytest.raises(ValidationError, match="intensidad o RPE"):
+        Sesion(**sesion(intensidad=None))
 
 
 def test_intensidad_y_rpe_a_la_vez_falla():
-    datos = sesion_valida() | {"rpe": 5}
-    with pytest.raises(ValidationError):
-        Sesion(**datos)
+    with pytest.raises(ValidationError, match="no los dos"):
+        Sesion(**sesion(rpe=5))
 
 
 @pytest.mark.parametrize("rpe", [0, 11, -1])
 def test_rpe_fuera_de_limites_falla(rpe):
-    datos = sesion_valida()
-    del datos["intensidad"]
     with pytest.raises(ValidationError):
-        Sesion(**datos, rpe=rpe)
+        Sesion(**sesion(intensidad=None, rpe=rpe))
 
 
 @pytest.mark.parametrize(
@@ -73,8 +59,6 @@ def test_rpe_fuera_de_limites_falla(rpe):
     ],
 )
 def test_rpe_se_convierte_en_nivel(rpe, esperado):
-    datos = sesion_valida()
-    del datos["intensidad"]
-    sesion = Sesion(**datos, rpe=rpe)
-    assert sesion.rpe == rpe              # el RPE original no se pierde
-    assert sesion.nivel() is esperado
+    creada = Sesion(**sesion(intensidad=None, rpe=rpe))
+    assert creada.rpe == rpe              # el RPE original no se pierde
+    assert creada.nivel() is esperado

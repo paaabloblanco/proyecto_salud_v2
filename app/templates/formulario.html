@@ -1,26 +1,45 @@
 {% extends "base.html" %}
 
+{# Campos de cada sesión: <campo>_<día>_<sesión>. Día 0 = lunes; sesión 0, 1 o 2.
+   Lo lee leer_semana() en app/main.py. #}
+
 {% block contenido %}
 <form method="post" action="/plan">
   <h2>Tu semana</h2>
+  <p class="motivo">
+    Hasta 3 sesiones por día. Deja el tipo en "—" si no hay sesión (un día sin sesiones es descanso).
+    Para la intensidad, elige el nivel <strong>o</strong> escribe el RPE (1–10), no las dos cosas.
+  </p>
   <table>
-    <tr><th>Día</th><th>Actividad</th><th>Hora</th></tr>
+    <tr><th>Día</th><th>Tipo</th><th>Hora</th><th>Duración (min)</th><th>Intensidad</th><th>o RPE</th></tr>
     {% for nombre in ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"] %}
+    {% set d = loop.index0 %}
+    {% for s in range(3) %}
     <tr>
-      <td>{{ nombre }}</td>
+      <td>{% if s == 0 %}<strong>{{ nombre }}</strong>{% endif %}</td>
       <td>
-        <select name="actividad_{{ loop.index0 }}">
-          <option value="descanso">Descanso</option>
-          <option value="entreno_suave">Entreno suave</option>
-          <option value="entreno_fuerte">Entreno fuerte</option>
+        <select name="tipo_{{ d }}_{{ s }}">
+          <option value="">—</option>
+          <option value="pista">Pista</option>
+          <option value="gimnasio">Gimnasio</option>
           <option value="partido">Partido</option>
         </select>
       </td>
-      <td><input type="time" name="hora_{{ loop.index0 }}"></td>
+      <td><input type="time" name="hora_{{ d }}_{{ s }}"></td>
+      <td><input type="number" name="duracion_{{ d }}_{{ s }}" min="1" max="360" step="1" style="width: 5em"></td>
+      <td>
+        <select name="intensidad_{{ d }}_{{ s }}">
+          <option value="">—</option>
+          <option value="suave">Suave</option>
+          <option value="media">Media</option>
+          <option value="fuerte">Fuerte</option>
+        </select>
+      </td>
+      <td><input type="number" name="rpe_{{ d }}_{{ s }}" min="1" max="10" step="1" style="width: 4em"></td>
     </tr>
     {% endfor %}
+    {% endfor %}
   </table>
-  <p class="motivo">Deja la hora vacía en los días de descanso.</p>
 
   <h2>Tus datos</h2>
   <p>

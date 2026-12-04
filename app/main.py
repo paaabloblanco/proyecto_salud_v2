@@ -9,7 +9,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 from app.calendario import clasificar_semana
-from app.modelos import Dia, Semana
+from app.modelos import Dia, Semana, Sesion
 from app.reglas import REGLAS_POR_DIA
 
 app = FastAPI(title="Planificador de comidas para futsal")
@@ -26,15 +26,39 @@ def inicio(request: Request):
     return plantillas.TemplateResponse(request, "formulario.html")
 
 
+MAX_SESIONES_POR_DIA = 3
+
+
+def leer_semana(formulario) -> Semana:
+    """Convierte los campos del formulario en una Semana validada.
+
+    Cada sesión usa los campos <campo>_<día>_<sesión>, p. ej. tipo_0_1 = lunes, 2.ª sesión.
+    Un hueco con el tipo vacío es "sin sesión" y se salta. Los campos vacíos pasan a None
+    con `or None`, para que Pydantic los trate como "no dado".
+    """
+    dias = []
+    for d in range(7):
+        sesiones = []
+        for s in range(MAX_SESIONES_POR_DIA):
+            tipo = formulario.get(f"tipo_{d}_{s}")
+            if not tipo:
+                continue
+            sesiones.append(Sesion(
+                tipo=tipo,
+                hora=formulario.get(f"hora_{d}_{s}") or None,
+                duracion_min=formulario.get(f"duracion_{d}_{s}") or None,
+                intensidad=formulario.get(f"intensidad_{d}_{s}") or None,
+                rpe=formulario.get(f"rpe_{d}_{s}") or None,
+            ))
+        dias.append(Dia(sesiones=sesiones))
+    return Semana(dias=dias, peso_kg=formulario.get("peso_kg"))
+
+
 @app.post("/plan", response_class=HTMLResponse)
 async def datos_form(request: Request):
     """Recibe la semana del formulario y muestra los objetivos de cada día."""
     formulario = await request.form()
-    dias = []
-    for i in range(7):
-        dias.append(Dia(actividad=formulario.get(f"actividad_{i}"),
-                        hora=formulario.get(f"hora_{i}") or None))
-    semana = Semana(dias=dias, peso_kg=formulario.get("peso_kg"))
+    semana = leer_semana(formulario)
 
     objetivos = []
     tipos_dias_orden = clasificar_semana(semana)

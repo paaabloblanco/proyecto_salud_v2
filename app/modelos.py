@@ -2,35 +2,6 @@ from pydantic import BaseModel, model_validator,Field
 from enum import StrEnum
 from datetime import time
 
-class TipoActividad(StrEnum):
-    PARTIDO = "partido"
-    ENTRENO_FUERTE = "entreno_fuerte"
-    ENTRENO_SUAVE  = "entreno_suave"
-    DESCANSO = "descanso"
-
-class Dia(BaseModel):
-    hora:time|None = None
-    actividad:TipoActividad
-
-    @model_validator(mode="after")
-    def comprobar_hora(self):
-        if self.actividad in {TipoActividad.ENTRENO_FUERTE , 
-                              TipoActividad.ENTRENO_SUAVE,
-                                TipoActividad.PARTIDO} and self.hora is None : 
-            raise ValueError(f"{self.actividad} necesita una hora")
-        
-        elif self.actividad is TipoActividad.DESCANSO and self.hora is not None : 
-            raise ValueError("Descanso no puede llevar hora")
-        return self
-
-class Semana(BaseModel):
-    dias: list[Dia] = Field(min_length=7, max_length=7)
-    # Límites del peso: mínimo ___ porque ___; máximo ___ porque ___
-    peso_kg: float = Field(ge=30, le=200)
-
-
-# ---------- Paso 4b: sesiones ----------
-
 class TipoSesion(StrEnum):
     PISTA = "pista"
     GIMNASIO = "gimnasio"
@@ -71,3 +42,34 @@ class Sesion(BaseModel):
         if self.rpe <= 6:
             return Intensidad.MEDIA
         return Intensidad.FUERTE
+
+
+def minuto_del_dia(hora: time) -> float:
+    """Minutos desde las 00:00 (19:30 -> 1170). Los segundos cuentan como fracción."""
+    return hora.hour * 60 + hora.minute + hora.second / 60
+
+
+class Dia(BaseModel):
+    # De 0 a 3 sesiones. Lista vacía = descanso.
+    sesiones: list[Sesion] = Field(default_factory=list, max_length=3)
+
+    @model_validator(mode="after")
+    def comprobar_que_no_se_solapan(self):
+        # Se ordenan por hora y se compara cada sesión con la siguiente:
+        # si una empieza antes de que acabe la anterior, se solapan.
+        # Acabar a las 20:30 y empezar otra a las 20:30 sí vale.
+        # Empezar a la misma hora también es solaparse (la duración mínima es 1 min).
+        # No se comprueba el cruce de medianoche con el día siguiente.
+        ordenadas = sorted(self.sesiones, key=lambda sesion: sesion.hora)
+        for anterior, siguiente in zip(ordenadas, ordenadas[1:]):
+            if minuto_del_dia(siguiente.hora) < minuto_del_dia(anterior.hora) + anterior.duracion_min:
+                raise ValueError(
+                    f"Las sesiones de las {anterior.hora:%H:%M} y las {siguiente.hora:%H:%M} se solapan"
+                )
+        return self
+
+
+class Semana(BaseModel):
+    dias: list[Dia] = Field(min_length=7, max_length=7)
+    # Límites del peso: mínimo ___ porque ___; máximo ___ porque ___
+    peso_kg: float = Field(ge=30, le=200)

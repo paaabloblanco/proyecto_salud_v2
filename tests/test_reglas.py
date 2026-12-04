@@ -74,9 +74,9 @@ def test_la_grasa_no_cambia_con_el_peso():
 
 
 def test_el_resultado_lleva_el_tipo_de_dia_y_el_motivo_de_la_regla():
-    objetivo = calcular(TipoDia.ENTRENO_FUERTE, 70)
-    assert objetivo.tipo_dia == TipoDia.ENTRENO_FUERTE
-    assert objetivo.motivo == REGLAS_POR_DIA[TipoDia.ENTRENO_FUERTE].motivo
+    objetivo = calcular(TipoDia.CARGA_ALTA, 70)
+    assert objetivo.tipo_dia == TipoDia.CARGA_ALTA
+    assert objetivo.motivo == REGLAS_POR_DIA[TipoDia.CARGA_ALTA].motivo
 
 
 def test_modificar_el_resultado_no_cambia_la_regla():
@@ -96,3 +96,15 @@ def test_peso_cero_da_cero_gramos():
     objetivo = calcular(TipoDia.PARTIDO, 0)
     assert objetivo.rango_hidratos_g.minimo == 0
     assert objetivo.rango_hidratos_g.maximo == 0
+
+
+def test_las_bandas_de_carga_suben_con_la_carga():
+    """Cuanta más carga, más hidratos: ningún mínimo ni máximo puede bajar al subir de banda.
+    Atrapa erratas que rompen el orden (p. ej. 3-5 en alta en vez de 5-7). Un empate no lo detecta."""
+    orden = [TipoDia.DESCANSO, TipoDia.CARGA_BAJA, TipoDia.CARGA_MEDIA,
+             TipoDia.CARGA_ALTA, TipoDia.CARGA_MUY_ALTA]
+    for menor, mayor in zip(orden, orden[1:]):
+        a = REGLAS_POR_DIA[menor].rango_hidratos
+        b = REGLAS_POR_DIA[mayor].rango_hidratos
+        assert b.minimo >= a.minimo, f"{mayor} tiene menos hidratos mínimos que {menor}"
+        assert b.maximo >= a.maximo, f"{mayor} tiene menos hidratos máximos que {menor}"

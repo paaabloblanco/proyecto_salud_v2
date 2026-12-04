@@ -1,34 +1,38 @@
 import pytest
 from pydantic import ValidationError
-from app.modelos import Dia, Semana, TipoActividad
+from app.modelos import Dia, Semana, TipoSesion
+from tests.ayudas import sesion
+
 
 def semana_valida() -> dict:
     """Devuelve los datos de una semana correcta.
     Cada test copia esto y cambia solo lo que quiere romper."""
     return {
         "dias": [
-            {"actividad": "entreno_fuerte", "hora": "19:00"},  # lunes
-            {"actividad": "descanso"},                               # martes
-            {"actividad": "entreno_suave", "hora": "19:00"},   # miércoles
-            {"actividad": "descanso"},                               # jueves
-            {"actividad": "entreno_fuerte", "hora": "19:00"},  # viernes
-            {"actividad": "partido", "hora": "11:00"},               # sábado
-            {"actividad": "descanso"},                               # domingo
+            {"sesiones": [sesion(intensidad="fuerte")]},                        # lunes
+            {"sesiones": []},                                                   # martes
+            {"sesiones": [sesion("gimnasio", "10:00"), sesion(hora="19:00")]},  # miércoles
+            {"sesiones": []},                                                   # jueves
+            {"sesiones": [sesion(intensidad="suave")]},                         # viernes
+            {"sesiones": [sesion("partido", "11:00", intensidad="fuerte")]},               # sábado
+            {},                                                                 # domingo: sin "sesiones" = descanso
         ],
         "peso_kg": 70,
     }
 
-   
 
 def test_semana_valida_se_crea():
     datos = semana_valida()                    # preparar
     semana = Semana(**datos)                   # actuar
     assert len(semana.dias) == 7               # comprobar
-    assert semana.dias[5].actividad == TipoActividad.PARTIDO
+    assert semana.dias[5].sesiones[0].tipo is TipoSesion.PARTIDO
+    assert semana.dias[6].sesiones == []       # día sin la clave -> lista vacía
 
-def test_actividad_inventada_falla():
+
+def test_sesion_rota_hace_fallar_la_semana():
+    """El error de una Sesion sube hasta Dia y hasta Semana."""
     datos = semana_valida()
-    datos["dias"][0]["actividad"] = "siesta"     # rompemos solo el lunes
+    datos["dias"][0]["sesiones"][0]["tipo"] = "siesta"     # rompemos solo el lunes
     with pytest.raises(ValidationError):
         Semana(**datos)
 
@@ -40,7 +44,7 @@ def test_semana_6_dias():
 
 def test_semana_8_dias():
     datos = semana_valida()
-    datos["dias"].append({"actividad": "descanso"})
+    datos["dias"].append({"sesiones": []})
     with pytest.raises(ValidationError):
             Semana(**datos)
 
@@ -64,33 +68,58 @@ def test_peso_justo_en_el_limite_pasa(peso):
     assert semana.peso_kg == peso
 
 
-# --- Regla de la hora (validador de Dia) ---------------------------------
+# --- Dia: de 0 a 3 sesiones que no se solapen ----------------------------
 
-@pytest.mark.parametrize("actividad", ["entreno_fuerte", "entreno_suave", "partido"])
-def test_actividad_sin_hora_falla(actividad):
-    with pytest.raises(ValidationError, match="necesita una hora"):
-        Dia(actividad=actividad)
+def test_dia_sin_sesiones_es_valido():
+    assert Dia(sesiones=[]).sesiones == []
 
 
-def test_descanso_con_hora_falla():
-    with pytest.raises(ValidationError, match="Descanso no puede llevar hora"):
-        Dia(actividad="descanso", hora="10:00")
+def test_dia_con_3_sesiones_pasa():
+    dia = Dia(sesiones=[sesion(hora="09:00"), sesion(hora="13:00"), sesion(hora="19:00")])
+    assert len(dia.sesiones) == 3
 
 
-def test_descanso_sin_hora_pasa():
-    dia = Dia(actividad="descanso")
-    assert dia.hora is None
+def test_dia_con_4_sesiones_falla():
+    horas = ["08:00", "11:00", "15:00", "19:00"]
+    with pytest.raises(ValidationError):
+        Dia(sesiones=[sesion(hora=h) for h in horas])
 
 
-def test_partido_con_hora_pasa():
-    dia = Dia(actividad="partido", hora="18:00")
-    assert dia.actividad == TipoActividad.PARTIDO
-    assert dia.hora.hour == 18     # Pydantic ha convertido "18:00" en un objeto time
+def test_dos_sesiones_a_la_misma_hora_fallan():
+    with pytest.raises(ValidationError, match="se solapan"):
+        Dia(sesiones=[sesion("gimnasio", "19:00"), sesion("pista", "19:00")])
 
 
-def test_semana_con_entreno_sin_hora_falla():
-    """Comprueba que el error de un Dia también hace fallar la Semana."""
-    datos = semana_valida()
-    del datos["dias"][0]["hora"]   # el lunes es entreno: sin hora no vale
-    with pytest.raises(ValidationError, match="necesita una hora"):
-        Semana(**datos)
+def test_misma_hora_escrita_distinta_tambien_falla():
+    """"19:00" y "19:00:00" son la misma hora una vez convertidas a time."""
+    with pytest.raises(ValidationError, match="se solapan"):
+        Dia(sesiones=[sesion(hora="19:00"), sesion(hora="19:00:00")])
+
+
+def test_sesiones_solapadas_fallan():
+    # 19:00 + 90 min acaba a las 20:30; la de las 20:00 empieza antes.
+    with pytest.raises(ValidationError, match="se solapan"):
+        Dia(sesiones=[sesion(hora="19:00"), sesion(hora="20:00")])
+
+
+def test_solape_detectado_aunque_vengan_desordenadas():
+    with pytest.raises(ValidationError, match="se solapan"):
+        Dia(sesiones=[sesion(hora="20:00"), sesion(hora="19:00")])
+
+
+def test_sesion_que_empieza_justo_al_acabar_la_anterior_pasa():
+    # 19:00 + 90 min = 20:30: la siguiente puede empezar a las 20:30.
+    dia = Dia(sesiones=[sesion(hora="19:00"), sesion(hora="20:30")])
+    assert len(dia.sesiones) == 2
+
+
+def test_un_minuto_de_solape_falla():
+    with pytest.raises(ValidationError, match="se solapan"):
+        Dia(sesiones=[sesion(hora="19:00"), sesion(hora="20:29")])
+
+
+def test_tres_sesiones_seguidas_sin_solape_pasan():
+    """Ordenadas, basta comparar cada una con la siguiente: si 1 no pisa a 2
+    y 2 no pisa a 3, 1 tampoco pisa a 3."""
+    dia = Dia(sesiones=[sesion(hora="09:00"), sesion(hora="10:30"), sesion(hora="12:00")])
+    assert len(dia.sesiones) == 3

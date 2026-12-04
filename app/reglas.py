@@ -64,17 +64,32 @@ REGLAS_POR_DIA = {
         porcentaje_grasa=Rango(minimo=20, maximo=35),
         motivo="Más hidratos hoy porque mañana hay partido: así llegas con las reservas de energía llenas.",
     ),
-    TipoDia.ENTRENO_FUERTE: ObjetivoDiaGporKg(
-        rango_hidratos=Rango(minimo=5, maximo=6),
+    # Bandas de carga provisionales (decisiones.md, 2026-12-04; dossier V22-V25):
+    #   muy alta 7-10 (SEÑ 2025 y ACSM 2016, 2-3 h/día), alta 5-7 (ACSM "moderada"),
+    #   media 4-6 (inferencia propia entre baja y alta), baja 3-5 (ACSM "ligera").
+    TipoDia.CARGA_MUY_ALTA: ObjetivoDiaGporKg(
+        rango_hidratos=Rango(minimo=7, maximo=10),
         rango_proteina=Rango(minimo=1.6, maximo=2.2),
         porcentaje_grasa=Rango(minimo=20, maximo=35),
-        motivo="Entreno fuerte: hidratos moderados-altos para rendir y recuperar la energía gastada.",
+        motivo="Carga muy alta (doble sesión exigente o más de 2 h): muchos hidratos para rendir y recargar energía.",
     ),
-    TipoDia.ENTRENO_SUAVE: ObjetivoDiaGporKg(
+    TipoDia.CARGA_ALTA: ObjetivoDiaGporKg(
+        rango_hidratos=Rango(minimo=5, maximo=7),
+        rango_proteina=Rango(minimo=1.6, maximo=2.2),
+        porcentaje_grasa=Rango(minimo=20, maximo=35),
+        motivo="Carga alta (hay una sesión fuerte): hidratos moderados-altos para rendir y recuperar la energía gastada.",
+    ),
+    TipoDia.CARGA_MEDIA: ObjetivoDiaGporKg(
+        rango_hidratos=Rango(minimo=4, maximo=6),
+        rango_proteina=Rango(minimo=1.6, maximo=2.2),
+        porcentaje_grasa=Rango(minimo=20, maximo=35),
+        motivo="Carga media: hidratos intermedios, entre un día suave y uno fuerte.",
+    ),
+    TipoDia.CARGA_BAJA: ObjetivoDiaGporKg(
         rango_hidratos=Rango(minimo=3, maximo=5),
         rango_proteina=Rango(minimo=1.6, maximo=2.2),
         porcentaje_grasa=Rango(minimo=20, maximo=35),
-        motivo="Entreno suave: menos hidratos que en un día fuerte porque el gasto es menor.",
+        motivo="Carga baja (solo sesiones suaves): menos hidratos porque el gasto es menor.",
     ),
     TipoDia.DESCANSO: ObjetivoDiaGporKg(
         rango_hidratos=Rango(minimo=3, maximo=5),
