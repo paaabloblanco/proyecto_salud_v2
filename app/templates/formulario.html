@@ -1,10 +1,40 @@
 {% extends "base.html" %}
 
 {# Campos de cada sesión: <campo>_<día>_<sesión>. Día 0 = lunes; sesión 0, 1 o 2.
-   Lo lee leer_semana() en app/main.py. #}
+   Los lee datos_semana() en app/formulario.py.
+   Espera: datos (dict con lo que el jugador ya escribió, vacío la primera vez),
+   errores (list[str]) y preguntas (campo -> texto del filtro de seguridad).
+   Jinja2 escapa todo lo que se pinta con {{ }}, también lo que viene de datos. #}
+
+{% macro opcion(campo, valor, texto) %}
+<option value="{{ valor }}"{% if datos.get(campo) == valor %} selected{% endif %}>{{ texto }}</option>
+{% endmacro %}
 
 {% block contenido %}
+{% if errores %}
+<div class="errores" role="alert">
+  <strong>Revisa estos datos:</strong>
+  <ul>
+    {% for error in errores %}<li>{{ error }}</li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
+
 <form method="post" action="/plan">
+  <h2>Antes de empezar</h2>
+  <p class="motivo">Si alguna respuesta es "sí", esta app no es para ti: lo mejor es que te oriente un profesional.</p>
+  <table>
+    {% for campo, pregunta in preguntas.items() %}
+    <tr>
+      <td>{{ pregunta }}</td>
+      <td style="white-space: nowrap">
+        <label><input type="radio" name="{{ campo }}" value="si" required{% if datos.get(campo) == "si" %} checked{% endif %}> Sí</label>
+        <label><input type="radio" name="{{ campo }}" value="no"{% if datos.get(campo) == "no" %} checked{% endif %}> No</label>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+
   <h2>Tu semana</h2>
   <p class="motivo">
     Hasta 3 sesiones por día. Deja el tipo en "—" si no hay sesión (un día sin sesiones es descanso).
@@ -15,27 +45,28 @@
     {% for nombre in ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"] %}
     {% set d = loop.index0 %}
     {% for s in range(3) %}
+    {% set sufijo = d ~ "_" ~ s %}
     <tr>
       <td>{% if s == 0 %}<strong>{{ nombre }}</strong>{% endif %}</td>
       <td>
-        <select name="tipo_{{ d }}_{{ s }}">
+        <select name="tipo_{{ sufijo }}">
           <option value="">—</option>
-          <option value="pista">Pista</option>
-          <option value="gimnasio">Gimnasio</option>
-          <option value="partido">Partido</option>
+          {{ opcion("tipo_" ~ sufijo, "pista", "Pista") }}
+          {{ opcion("tipo_" ~ sufijo, "gimnasio", "Gimnasio") }}
+          {{ opcion("tipo_" ~ sufijo, "partido", "Partido") }}
         </select>
       </td>
-      <td><input type="time" name="hora_{{ d }}_{{ s }}"></td>
-      <td><input type="number" name="duracion_{{ d }}_{{ s }}" min="1" max="360" step="1" style="width: 5em"></td>
+      <td><input type="time" name="hora_{{ sufijo }}" value="{{ datos.get('hora_' ~ sufijo, '') }}"></td>
+      <td><input type="number" name="duracion_{{ sufijo }}" min="1" max="360" step="1" style="width: 5em" value="{{ datos.get('duracion_' ~ sufijo, '') }}"></td>
       <td>
-        <select name="intensidad_{{ d }}_{{ s }}">
+        <select name="intensidad_{{ sufijo }}">
           <option value="">—</option>
-          <option value="suave">Suave</option>
-          <option value="media">Media</option>
-          <option value="fuerte">Fuerte</option>
+          {{ opcion("intensidad_" ~ sufijo, "suave", "Suave") }}
+          {{ opcion("intensidad_" ~ sufijo, "media", "Media") }}
+          {{ opcion("intensidad_" ~ sufijo, "fuerte", "Fuerte") }}
         </select>
       </td>
-      <td><input type="number" name="rpe_{{ d }}_{{ s }}" min="1" max="10" step="1" style="width: 4em"></td>
+      <td><input type="number" name="rpe_{{ sufijo }}" min="1" max="10" step="1" style="width: 4em" value="{{ datos.get('rpe_' ~ sufijo, '') }}"></td>
     </tr>
     {% endfor %}
     {% endfor %}
@@ -44,7 +75,7 @@
   <h2>Tus datos</h2>
   <p>
     <label>Peso corporal (kg):
-      <input type="number" name="peso_kg" min="30" max="200" step="0.1" required>
+      <input type="number" name="peso_kg" min="30" max="200" step="0.1" required value="{{ datos.get('peso_kg', '') }}">
     </label>
   </p>
 

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 
-{# Espera: semana (Semana) y objetivos (list[ObjetivoDiaGramos]), en el mismo orden: 0 = lunes #}
+{# Espera: semana (Semana), objetivos (list[ObjetivoDiaGramos]) e hidratacion (list[list[HidratacionSesion]]),
+   en el mismo orden: 0 = lunes. Y base_diaria (str). #}
 
 {% block contenido %}
 {% set nombres = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"] %}
@@ -35,6 +36,29 @@
   </tr>
   {% endfor %}
 </table>
+
+<h2>Hidratación</h2>
+<p><strong>Base diaria:</strong> {{ base_diaria }}</p>
+{% for orientaciones in hidratacion %}
+{% set dia = semana.dias[loop.index0] %}
+{% if orientaciones %}
+<h3>{{ nombres[loop.index0] }}</h3>
+<ul>
+  {% for h in orientaciones %}
+  {% set sesion = dia.sesiones[loop.index0] %}
+  <li>
+    <strong>{{ sesion.hora.strftime("%H:%M") }} {{ sesion.tipo }}</strong>
+    <ul>
+      <li><strong>Antes:</strong> {{ h.antes_ml.minimo | round | int }}–{{ h.antes_ml.maximo | round | int }} mL
+        entre las {{ h.antes_desde.strftime("%H:%M") }} y las {{ h.antes_hasta.strftime("%H:%M") }}{% if h.antes_dia_anterior %} (desde la noche anterior){% endif %}.</li>
+      <li><strong>Durante:</strong> {{ h.durante }}</li>
+      <li><strong>Después:</strong> {{ h.despues }}</li>
+    </ul>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endfor %}
 
 <p><a href="/">← Cambiar la semana</a></p>
 {% endblock %}

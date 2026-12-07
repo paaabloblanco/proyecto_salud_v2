@@ -1,11 +1,11 @@
 # Estado del proyecto
 
-_Última actualización: 2026-12-04_
+_Última actualización: 2026-12-07_
 
 ## 👉 Dónde estamos
-**v0.1: el PASO 4b está terminado.** Cada día tiene de 0 a 3 sesiones y se clasifica en partido, día antes de partido, carga muy alta/alta/media/baja o descanso. Lo siguiente es el **paso 4c** (hidratación por sesión).
+**v0.1: hechos los pasos 4c, 5, 5b y 6.** `app/ia.py` funciona con un modelo falso en los tests, pero **todavía no ha devuelto ningún plan con Gemini de verdad**. Lo siguiente es que el usuario ejecute `python -m scripts.probar_ia` (ver "Siguiente").
 
-**Cambio de visión (2026-12-04):** el proyecto pasa a ser un producto real, para jugadores de amateurs a profesionales. Hay hoja de ruta nueva en `CLAUDE.md` y los porqués en `decisiones.md`. El filtro de seguridad se adelanta al paso 5b.
+**Cambio de metodología (2026-12-07):** hasta terminar v0.1, Claude escribe todo el código y los fallos puestos a propósito están en pausa (`CLAUDE.md` y `decisiones.md`).
 
 ## Hecho
 - **Paso 0:** repositorio git y GitHub, `.venv`, `requirements.txt` con versiones fijadas, `.gitignore`, `.env.example`, `README.md` y la ruta `GET /`.
@@ -28,28 +28,32 @@ _Última actualización: 2026-12-04_
   - `app/reglas.py`: bandas muy alta 7–10, alta 5–7, media 4–6 y baja 3–5 g/kg (provisionales, V22–V25).
   - `app/main.py`: `leer_semana(formulario)` con los campos `<campo>_<día>_<sesión>`. Formulario con 3 huecos por día; los resultados muestran las sesiones.
   - `tests/ayudas.py`: `sesion(...)`, la ayuda común de los tests. Los tests de `leer_semana` comprueban que ninguna sesión mal rellenada pasa.
-- **Tests: 103 pasando** (sesión 20, modelos 20, calendario 21, reglas 15, rutas 27).
+- **Paso 4c** (Claude): `app/hidratacion.py` con `hidratacion_sesion` y `hidratacion_dia` (antes 5–7 mL/kg entre 4 y 2 h antes, durante con el 2 % del peso en kg y después) y `BASE_DIARIA`. Se muestra en `resultados.html`.
+- **Paso 5** (Claude): `app/plan.py` (`PlanSemana` → `DiaPlan` → `Comida` → `Alimento`, todo con `extra="forbid"`, y `Macros` con `kcal()`, `porcentaje_grasa()` y `+`) y `app/verificacion.py` (`problemas_dia`, `problemas_plan`). Ejemplo escrito a mano: `tests/datos/dia_plan_ejemplo.json`. En v0.1 la IA estima los macros de cada alimento.
+- **Paso 5b** (Claude): `app/filtro.py` (`evaluar_filtro` → PASA / BLOQUEADO / INCOMPLETO, falla cerrado), `app/formulario.py` (`datos_semana`, `leer_semana`, `mensajes_de_error`) y las plantillas `formulario.html` (preguntas, errores y datos ya escritos) y `profesional.html`. Se acabó el error 500.
+- **Paso 6** (Claude): `app/config.py` (`.env` con `pydantic-settings`, `SecretStr`), `app/ia.py` (`generar_plan`, `revisar_respuesta`, `construir_mensaje`, `ModeloGemini`, `ErrorIA`) y `scripts/probar_ia.py` (prueba manual con la clave). `google-genai==3.7.0` sustituye a `anthropic`.
+- **Ajustes de Gemini tras la primera prueba real** (`decisiones.md`, 2026-12-07): esquema simplificado para Google (`esquema_para_ia()`), `thinking_level=LOW`, tiempo de espera de 240 s, reintentos automáticos de la librería para 500 y 503, mensajes de error según el caso y AFC desactivado.
+- **Tests: 244 pasando.**
 
-## Siguiente: paso 4c, hidratación por sesión
-Para cada sesión: **antes**, 5–7 mL/kg entre 4 y 2 h antes de la hora de inicio (UEFA 2021); **durante**, beber según la sed en cada cambio; **después**, reponer con agua y una comida con algo salado. Base diaria: "unos 2–2,5 L de agua total al día, contando la de los alimentos" (EFSA 2010). Función de reglas (usuario) + mostrarla en la página (Claude). Las cifras están pendientes del dietista (dossier, sección 10 y V19).
-
-## Después: paso 5, modelo del plan de la IA (juntos)
-Diseñar con Pydantic cómo es el plan que devolverá la IA (días → comidas → alimentos/cantidades) y validarlo con un JSON de ejemplo escrito a mano. Aquí se decide lo de `extra="forbid"`.
+## Siguiente
+1. **Probar la IA de verdad** (usuario): `python -m scripts.probar_ia` con el `.venv` activo. El `.env` ya está en la raíz con `MODELO_IA=gemini-3.5-flash-lite`.
+   - Historial de la primera prueba (2026-12-07): **504** (tardaba más de 120 s; arreglado con razonamiento bajo y 240 s) → **503** con `gemini-3.8-flash` (saturado; los reintentos funcionaron, pero seguía saturado) → **400 "too many states"** con `gemini-3.5-flash-lite` (esquema demasiado complejo; arreglado con el esquema simplificado). **El arreglo del 400 todavía no se ha probado.**
+   - Si sale el plan: revisar como jugador si los alimentos, las cantidades y las horas tienen sentido con las sesiones.
+   - Si sale `WARNING: Plan rechazado` y luego el plan: normal, ha hecho falta el reintento.
+   - Si salen los dos intentos rechazados: mirar los problemas del WARNING (¿se queda corto de hidratos?) y ajustar las instrucciones del prompt.
+   - Si vuelve un 503: probar más tarde o volver a `gemini-3.8-flash`. Si sale un 429: se ha agotado la cuota del día, que se reinicia a las 9:00 en España.
+2. **Probar la web** (usuario): el filtro, los objetivos, la hidratación y los mensajes de error.
+3. **Paso 7** (Claude): `app/planificador.py` y `plan.html`. Para mostrar el plan en la web hay que llamar a la IA desde la ruta (es lenta: unos segundos o más) y mostrar `ErrorIA` como mensaje.
 
 ## Pasos que quedan en v0.1
 | # | Paso | Quién |
 |---|---|---|
-| 5 | Modelo Pydantic del plan (la salida de la IA), validado con un JSON de ejemplo | juntos |
-| 5b | Filtro de seguridad: 4 preguntas (menor de 18, alergias o intolerancias, condiciones médicas, TCA) → si alguna es "sí", no hay plan y se muestra la recomendación de acudir a un profesional. Aquí se arregla también el error 500 de validación | usuario la lógica, Claude el HTML |
-| 6 | `app/ia.py`: prompt + `client.messages.parse(output_format=...)` + un reintento si la validación falla (tests con mock) | Claude, explicándolo |
-| 6b | Gustos por rechazo: modelo de los rechazados (p. ej. `list[str]`), campos ocultos, ruta para regenerar y su hueco en el prompt | juntos |
-| 7 | `app/planificador.py` (calendario → reglas → IA) + `plan.html` con el plan, el motivo de cada ajuste y el aviso visible. Aquí se comprueba la grasa (% de la energía del menú) | usuario el planificador, Claude el HTML |
-| 7b | Calculadora de pesaje (página aparte): `peso_antes_kg`, `peso_despues_kg` y `bebido_l` → sudor perdido, % del peso perdido y litros a reponer (× 1,25–1,5). Con validación de entradas raras | usuario la lógica, Claude el HTML |
+| 6b | Gustos por rechazo: modelo de los rechazados (p. ej. `list[str]`), campos ocultos, ruta para regenerar y su hueco en el prompt | Claude |
+| 7 | `app/planificador.py` (calendario → reglas → IA) + `plan.html` con el plan, el motivo de cada ajuste y el aviso visible. La verificación ya existe (`verificacion.py`): aquí se usa | Claude |
+| 7b | Calculadora de pesaje (página aparte): `peso_antes_kg`, `peso_despues_kg` y `bebido_l` → sudor perdido, % del peso perdido y litros a reponer (× 1,25–1,5). Con validación de entradas raras | Claude |
 
 ## Pendientes pequeños
-- **Errores de validación en `POST /plan` → error 500:** un peso fuera de 30–200 o una sesión mal rellenada (sin hora o duración, con intensidad y RPE a la vez, dos solapadas…) lanzan `ValidationError` y nadie lo captura. Mostrar un mensaje claro en el formulario (paso 5b).
 - **Constante `VERSION_MOTOR`** en `app/reglas.py` (decisión del 2026-12-04).
-- **`extra="forbid"`** (`model_config = ConfigDict(extra="forbid")`): decidir si se usa en las reglas y en el modelo del plan de la IA (paso 5). Apuntarlo en `decisiones.md`.
 - Un comentario en `Rango` que explique por qué se acepta 6–6 (usuario).
 - Un porcentaje > 100 (`Rango(minimo=20, maximo=150)`) hoy se acepta.
 - `app/modelos.py:74`: rellenar `# Límites del peso: mínimo ___ porque ___` y aplicar PEP 8 (usuario).
@@ -70,6 +74,8 @@ Diseñar con Pydantic cómo es el plan que devolverá la IA (días → comidas �
 - Comparar decimales en los tests con `pytest.approx`.
 
 ## Problemas / notas
+- **Gemini, capa gratuita:** sufre saturación (503) y la cuota diaria es baja y cambia sin aviso. Además, Google puede usar los datos enviados para mejorar sus productos: antes del piloto (v0.5) habrá que pasar a la capa de pago (`decisiones.md`).
+- La clave está en `.env` (raíz del proyecto), nunca en otro sitio. El error real de Google sale en el terminal (`ERROR:app.ia:…`); al jugador le llega un mensaje sencillo.
 - **Guardar antes de probar:** un ● en la pestaña de VS Code significa cambios sin guardar.
 - **Usar el `.venv`:** con el Python del sistema no está `pytest`.
 - **Arrancar uvicorn** en el terminal de VS Code con el `.venv` activo (`.venv\Scripts\activate`), no con `!` (bloquea la sesión). Si algo falla al pulsar un botón, el error completo sale en ese terminal: leer la última línea.

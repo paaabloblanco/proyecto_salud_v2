@@ -18,7 +18,7 @@ La IA nunca decide los objetivos nutricionales ni calcula los nutrientes. Eso lo
 ## Stack
 - Backend: Python 3.11+ con FastAPI
 - Frontend (v0): HTML con plantillas Jinja2 y el mínimo JavaScript posible
-- IA: API de Claude, con la respuesta JSON validada con Pydantic
+- IA: API de Gemini (Google), con la respuesta JSON validada con Pydantic
 - Tests: pytest
 - Base de datos y login (v0.2): Supabase (Postgres) u otra opción equivalente, a decidir al empezar v0.2
 - La IA está detrás de un módulo propio (`app/ia.py`), para poder cambiar de proveedor sin tocar el resto
@@ -50,6 +50,7 @@ Soy estudiante y estoy aprendiendo Python. El objetivo es que entienda cada piez
 - Antes de escribir código, propón un plan corto y espera mi OK.
 - Trabaja en pasos pequeños: un cambio que se pueda probar cada vez.
 - Explica el porqué de cada decisión técnica, no solo el qué.
+- **Modo actual (desde 2026-12-07, hasta terminar v0.1): Claude escribe todo el código** de los pasos que quedan, explicando brevemente el porqué, y para cuando haya algo que probar en el navegador. Los fallos puestos a propósito están en pausa. Al terminar v0.1 se vuelve a la regla de abajo.
 - **La lógica central la escribo yo:** clasificación de días, motor de reglas, filtro de seguridad y verificación de los macros. Tú me planteas el problema, me das pistas y revisas mi código. No me des la solución salvo que te la pida.
 - Lo repetitivo (configuración, plantillas HTML, boilerplate) lo puedes escribir tú, explicándome qué hace.
 - Los nombres de funciones de librería dímelos directamente; no hace falta que los busque yo.

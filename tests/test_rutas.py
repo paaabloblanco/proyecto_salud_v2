@@ -2,7 +2,9 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from app.main import app, leer_semana
+from app.filtro import PREGUNTAS
+from app.formulario import leer_semana
+from app.main import app
 
 cliente = TestClient(app)
 
@@ -25,9 +27,10 @@ def test_inicio_muestra_el_aviso():
 
 
 def formulario_semana(peso_kg="70", **cambios):
-    """Formulario con la semana entera en descanso (todos los huecos vacíos).
+    """Formulario con la semana entera en descanso (todos los huecos vacíos) y el filtro en "no".
     cambios sobrescribe campos, p. ej. tipo_1_0="partido"."""
     datos = {"peso_kg": peso_kg}
+    datos.update({campo: "no" for campo in PREGUNTAS})  # el filtro de seguridad pasa
     for d in range(7):
         for s in range(3):
             for campo in ["tipo", "hora", "duracion", "intensidad", "rpe"]:
@@ -83,13 +86,27 @@ def test_hueco_con_tipo_vacio_se_ignora():
     assert "Carga alta" not in respuesta.text
 
 
+def test_plan_muestra_la_hidratacion_de_cada_sesion():
+    # 62 kg, partido el martes a las 20:00: antes 62*5=310 a 62*7=434 mL, de 16:00 a 18:00.
+    respuesta = cliente.post("/plan", data=formulario_semana(peso_kg="62", **partido(1)))
+    assert "310–434 mL" in respuesta.text
+    assert "entre las 16:00 y las 18:00" in respuesta.text
+    assert "2–2,5 L" in respuesta.text
+
+
+def test_semana_en_descanso_no_muestra_hidratacion_por_sesion():
+    respuesta = cliente.post("/plan", data=formulario_semana())
+    assert "Antes:" not in respuesta.text
+    assert "2–2,5 L" in respuesta.text
+
+
 def test_plan_muestra_el_aviso():
     respuesta = cliente.post("/plan", data=formulario_semana())
     assert "no sustituye a un dietista-nutricionista" in respuesta.text
 
 
 # --- Sesiones mal rellenadas: leer_semana NUNCA debe dejarlas pasar ---------
-# Hoy la ruta responde con un 500; en el paso 5b mostrará un mensaje claro.
+# La ruta responde con un 422 y vuelve al formulario con mensajes (tests al final).
 # Lo que estos tests garantizan ya es que ningún dato malo llega a clasificarse.
 
 def lunes(**campos) -> dict:
@@ -151,3 +168,71 @@ def test_hueco_fuera_de_rango_se_ignora():
     datos.update({"tipo_0_3": "pista", "hora_0_3": "08:00", "duracion_0_3": "60",
                   "intensidad_0_3": "fuerte"})
     assert len(leer_semana(datos).dias[0].sesiones) == 1
+
+
+def test_inicio_muestra_las_4_preguntas_del_filtro():
+    respuesta = cliente.get("/")
+    for campo in PREGUNTAS:
+        assert f'name="{campo}" value="si"' in respuesta.text
+        assert f'name="{campo}" value="no"' in respuesta.text
+
+
+# --- Filtro de seguridad en la ruta ---
+
+@pytest.mark.parametrize("campo", list(PREGUNTAS))
+def test_un_si_en_el_filtro_no_genera_plan(campo):
+    datos = formulario_semana(**partido(1))
+    datos[campo] = "si"
+    respuesta = cliente.post("/plan", data=datos)
+    assert respuesta.status_code == 200
+    assert "acudir a un profesional" in respuesta.text
+    assert "Hidratos" not in respuesta.text
+
+
+def test_filtro_bloquea_aunque_la_semana_este_mal():
+    # El filtro va antes: ni siquiera se lee la semana.
+    datos = formulario_semana(peso_kg="abc")
+    datos["filtro_menor"] = "si"
+    respuesta = cliente.post("/plan", data=datos)
+    assert "acudir a un profesional" in respuesta.text
+
+
+def test_filtro_sin_responder_vuelve_al_formulario():
+    datos = formulario_semana()
+    del datos["filtro_tca"]
+    respuesta = cliente.post("/plan", data=datos)
+    assert respuesta.status_code == 422
+    assert "Responde las 4 preguntas" in respuesta.text
+    assert "Hidratos" not in respuesta.text
+
+
+def test_filtro_con_valor_manipulado_no_pasa():
+    datos = formulario_semana()
+    datos["filtro_medica"] = "tal vez"
+    respuesta = cliente.post("/plan", data=datos)
+    assert respuesta.status_code == 422
+    assert "Hidratos" not in respuesta.text
+
+
+# --- Errores de validación: 422 con mensaje, nunca 500 ---
+
+def test_peso_mal_vuelve_al_formulario_con_mensaje():
+    respuesta = cliente.post("/plan", data=formulario_semana(peso_kg="10"))
+    assert respuesta.status_code == 422
+    assert "El peso debe ser un número entre 30 y 200 kg." in respuesta.text
+
+
+def test_sesion_mal_vuelve_al_formulario_con_lo_escrito():
+    respuesta = cliente.post("/plan", data=lunes(hora="", duracion="75"))
+    assert respuesta.status_code == 422
+    assert "Lunes, sesión 1: falta la hora o no es válida." in respuesta.text
+    # Lo que ya había escrito sigue ahí
+    assert 'value="75"' in respuesta.text
+    assert '<option value="pista" selected>' in respuesta.text
+    assert 'name="filtro_menor" value="no" checked' in respuesta.text
+
+
+def test_lo_escrito_se_escapa_al_volver_al_formulario():
+    respuesta = cliente.post("/plan", data=formulario_semana(peso_kg='"><script>alert(1)</script>'))
+    assert respuesta.status_code == 422
+    assert "<script>alert(1)</script>" not in respuesta.text

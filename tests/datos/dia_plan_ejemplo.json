@@ -1,0 +1,41 @@
+{
+  "comidas": [
+    {
+      "nombre": "Desayuno",
+      "hora": "08:00",
+      "alimentos": [
+        {"nombre": "Copos de avena", "cantidad_g": 80, "hidratos_g": 48, "proteina_g": 10, "grasa_g": 6},
+        {"nombre": "Leche semidesnatada", "cantidad_g": 250, "hidratos_g": 12, "proteina_g": 8, "grasa_g": 4},
+        {"nombre": "Plátano", "cantidad_g": 120, "hidratos_g": 27, "proteina_g": 1, "grasa_g": 0}
+      ]
+    },
+    {
+      "nombre": "Comida",
+      "hora": "14:00",
+      "alimentos": [
+        {"nombre": "Arroz cocido", "cantidad_g": 300, "hidratos_g": 84, "proteina_g": 7, "grasa_g": 1},
+        {"nombre": "Pechuga de pollo", "cantidad_g": 150, "hidratos_g": 0, "proteina_g": 35, "grasa_g": 4},
+        {"nombre": "Aceite de oliva", "cantidad_g": 15, "hidratos_g": 0, "proteina_g": 0, "grasa_g": 15},
+        {"nombre": "Ensalada", "cantidad_g": 150, "hidratos_g": 5, "proteina_g": 2, "grasa_g": 0}
+      ]
+    },
+    {
+      "nombre": "Merienda",
+      "hora": "17:00",
+      "alimentos": [
+        {"nombre": "Pan", "cantidad_g": 100, "hidratos_g": 50, "proteina_g": 9, "grasa_g": 3},
+        {"nombre": "Pechuga de pavo", "cantidad_g": 60, "hidratos_g": 1, "proteina_g": 12, "grasa_g": 1}
+      ]
+    },
+    {
+      "nombre": "Cena",
+      "hora": "21:30",
+      "alimentos": [
+        {"nombre": "Patata cocida", "cantidad_g": 300, "hidratos_g": 51, "proteina_g": 6, "grasa_g": 0},
+        {"nombre": "Merluza", "cantidad_g": 180, "hidratos_g": 0, "proteina_g": 32, "grasa_g": 3},
+        {"nombre": "Aceite de oliva", "cantidad_g": 10, "hidratos_g": 0, "proteina_g": 0, "grasa_g": 10},
+        {"nombre": "Yogur natural", "cantidad_g": 125, "hidratos_g": 5, "proteina_g": 5, "grasa_g": 4}
+      ]
+    }
+  ]
+}
