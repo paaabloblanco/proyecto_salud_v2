@@ -3,7 +3,14 @@ import pytest
 from app.calendario import TipoDia
 from app.plan import DiaPlan, PlanSemana
 from app.reglas import REGLAS_POR_DIA, ObjetivoDiaGramos, Rango
-from app.verificacion import fuera_de_rango, problemas_dia, problemas_plan
+from app.verificacion import (
+    fuera_de_rango,
+    limites_mostrados,
+    pista_ajuste,
+    problemas_dia,
+    problemas_plan,
+    valor_mostrado,
+)
 from tests.ayudas import dia_plan_ejemplo, plan_ejemplo
 
 # El día de ejemplo: 283 g hidratos, 127 g proteína, 51 g grasa (21,9 % de la energía).
@@ -31,6 +38,62 @@ def test_fuera_de_rango(valor, esperado):
     assert fuera_de_rango(valor, Rango(minimo=6, maximo=8)) is esperado
 
 
+# --- pista_ajuste: cuánto falta o sobra y a qué apuntar ---
+
+PROTEINA = Rango(minimo=112, maximo=154)   # centro 133
+
+
+@pytest.mark.parametrize("valor, esperado", [
+    (100, "faltan 12 g; apunta a unos 133 g"),
+    (160, "sobran 6 g; apunta a unos 133 g"),
+    (111.6, "faltan 1 g; apunta a unos 133 g"),     # 0,4 redondeado hacia arriba, nunca "faltan 0"
+    (154.01, "sobran 1 g; apunta a unos 133 g"),
+    (0, "faltan 112 g; apunta a unos 133 g"),
+])
+def test_pista_ajuste(valor, esperado):
+    assert pista_ajuste(valor, PROTEINA, "g") == esperado
+
+
+def test_pista_ajuste_con_porcentaje():
+    assert pista_ajuste(19, Rango(minimo=20, maximo=35), "% de la energía") == (
+        "faltan 1 % de la energía; apunta a unos 28 % de la energía"
+    )
+
+
+# --- Redondeos para mostrar: nunca cambian la conclusión ---
+
+@pytest.mark.parametrize("valor, esperado", [
+    (19.6, 19),     # por debajo de 20: hacia abajo, no "20"
+    (19.99, 19),
+    (0, 0),
+    (35.2, 36),     # por encima de 35: hacia arriba, no "35"
+    (154.01, 155),
+])
+def test_valor_mostrado_se_redondea_hacia_fuera(valor, esperado):
+    rango = Rango(minimo=20, maximo=35) if valor < 100 else PROTEINA
+    assert valor_mostrado(valor, rango) == esperado
+
+
+@pytest.mark.parametrize("minimo, maximo, esperado", [
+    (112, 154, (112, 154)),
+    (114.4, 157.3, (115, 157)),                        # hacia dentro
+    (120.00000000000001, 165.0, (120, 165)),           # decimal binario: no 121
+    (6.3, 6.3, (6, 6)),                                # más estrecho que un entero
+])
+def test_limites_mostrados_hacia_dentro(minimo, maximo, esperado):
+    assert limites_mostrados(Rango(minimo=minimo, maximo=maximo)) == esperado
+
+
+def test_grasa_justo_por_debajo_no_parece_dentro():
+    # El caso real de la prueba con Gemini: 19,6 % se mostraba como "20 %; debe estar entre 20 y 35"
+    dia = DiaPlan.model_validate(dia_plan_ejemplo())   # 21,9 % de grasa
+    problemas = problemas_dia(dia, objetivo_a_mano(grasa=(21.95, 35)), "jueves")
+    assert problemas == [
+        "El jueves, grasa: 21 % de la energía; debe estar entre 22 y 35 "
+        "(faltan 1 % de la energía; apunta a unos 28 % de la energía)."
+    ]
+
+
 # --- problemas_dia ---
 
 def test_dia_de_ejemplo_cumple_carga_media_a_70_kg():
@@ -45,6 +108,7 @@ def test_dia_de_ejemplo_no_cumple_partido_por_hidratos():
     assert "sábado" in problemas[0]
     assert "hidratos" in problemas[0]
     assert "420" in problemas[0] and "560" in problemas[0]
+    assert "faltan 137 g; apunta a unos 490 g" in problemas[0]   # 420 - 283 = 137
 
 
 def test_proteina_por_encima_del_maximo():

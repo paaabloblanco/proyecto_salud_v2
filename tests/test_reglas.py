@@ -7,6 +7,11 @@ from app.reglas import REGLAS_POR_DIA, Rango
 
 # --- Rango ---
 
+@pytest.mark.parametrize("minimo, maximo, centro", [(112, 154, 133), (6, 6, 6), (0, 0, 0), (20, 35, 27.5)])
+def test_centro_del_rango(minimo, maximo, centro):
+    assert Rango(minimo=minimo, maximo=maximo).centro() == pytest.approx(centro)
+
+
 def test_rango_valido():
     rango = Rango(minimo=6, maximo=8)
     assert rango.minimo == 6

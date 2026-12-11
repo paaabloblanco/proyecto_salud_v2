@@ -62,23 +62,50 @@ def test_dos_suaves_cortas_son_carga_baja():
                              sesion(intensidad="suave", duracion=45))) is TipoDia.CARGA_BAJA
 
 
-def test_doble_sesion_con_una_fuerte_es_muy_alta():
+def test_doble_sesion_corta_con_una_fuerte_es_alta_no_muy_alta():
+    """Regla por horas: 30 + 60 = 90 min. Ser doble sesión ya no basta para muy alta."""
     dia_doble = dia(sesion("gimnasio", duracion=30, intensidad="suave"),
                     sesion("pista", duracion=60, intensidad="fuerte"))
+    assert carga_del_dia(dia_doble) is TipoDia.CARGA_ALTA
+
+
+def test_doble_sesion_larga_con_una_fuerte_es_muy_alta():
+    """El caso real: 60 min de gimnasio + 90 de pista fuerte = 150 min."""
+    dia_doble = dia(sesion("gimnasio", duracion=60, intensidad="media"),
+                    sesion("pista", duracion=90, intensidad="fuerte"))
     assert carga_del_dia(dia_doble) is TipoDia.CARGA_MUY_ALTA
 
 
-def test_doble_sesion_sin_fuertes_y_corta_no_es_muy_alta():
+@pytest.mark.parametrize(
+    "intensidad, hasta_2_horas, mas_de_2_horas",
+    [
+        ("suave", TipoDia.CARGA_BAJA, TipoDia.CARGA_BAJA),
+        ("media", TipoDia.CARGA_MEDIA, TipoDia.CARGA_ALTA),
+        ("fuerte", TipoDia.CARGA_ALTA, TipoDia.CARGA_MUY_ALTA),
+    ],
+)
+def test_el_limite_de_2_horas(intensidad, hasta_2_horas, mas_de_2_horas):
+    """120 min justos no pasan de 2 h; 121 sí. Cada fila de la tabla del docstring."""
+    assert carga_del_dia(dia(sesion(intensidad=intensidad, duracion=120))) is hasta_2_horas
+    assert carga_del_dia(dia(sesion(intensidad=intensidad, duracion=121))) is mas_de_2_horas
+
+
+def test_solo_suaves_es_baja_aunque_sean_muchas_horas():
+    """ACSM: 'ligera' es por intensidad (técnica, recuperación), no por duración."""
+    tres_suaves = dia(sesion(intensidad="suave", duracion=90), sesion(intensidad="suave", duracion=90),
+                      sesion(intensidad="suave", duracion=90))
+    assert carga_del_dia(tres_suaves) is TipoDia.CARGA_BAJA
+
+
+def test_las_suaves_suman_minutos_si_hay_algo_mas_duro():
+    """45 min fuertes + 90 suaves = 135 min: pasa de 2 h aunque lo fuerte sea corto."""
+    dia_mixto = dia(sesion(intensidad="fuerte", duracion=45), sesion(intensidad="suave", duracion=90))
+    assert carga_del_dia(dia_mixto) is TipoDia.CARGA_MUY_ALTA
+
+
+def test_doble_media_de_justo_2_horas_es_media():
     dia_doble = dia(sesion(intensidad="media", duracion=60), sesion(intensidad="media", duracion=60))
-    assert carga_del_dia(dia_doble) is TipoDia.CARGA_MEDIA   # 120 min justos: no pasa de 2 h
-
-
-def test_mas_de_2_horas_es_muy_alta_aunque_sea_suave():
-    assert carga_del_dia(dia(sesion(intensidad="suave", duracion=121))) is TipoDia.CARGA_MUY_ALTA
-
-
-def test_justo_2_horas_no_es_muy_alta():
-    assert carga_del_dia(dia(sesion(intensidad="fuerte", duracion=120))) is TipoDia.CARGA_ALTA
+    assert carga_del_dia(dia_doble) is TipoDia.CARGA_MEDIA
 
 
 def test_el_rpe_cuenta_como_su_nivel():

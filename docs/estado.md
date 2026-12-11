@@ -1,9 +1,14 @@
 # Estado del proyecto
 
-_Última actualización: 2026-12-07_
+_Última actualización: 2026-12-11_
 
 ## 👉 Dónde estamos
-**v0.1: hechos los pasos 4c, 5, 5b y 6.** `app/ia.py` funciona con un modelo falso en los tests, pero **todavía no ha devuelto ningún plan con Gemini de verdad**. Lo siguiente es que el usuario ejecute `python -m scripts.probar_ia` (ver "Siguiente").
+**v0.1: hechos los pasos 4c, 5, 5b y 6. Gemini ya ha devuelto un plan real que pasa la verificación** (2026-12-07, `gemini-3.5-flash`, al 3.er intento). Los cambios de esta sesión (cifra objetivo, reintentos con cuánto falta, redondeos y 3 intentos) tienen los 267 tests en verde, pero **falta el commit** (lo hace el usuario): `Paso 6: cifra objetivo, reintentos con cuánto falta, redondeos que no engañan y 3 intentos`.
+
+**2026-12-08:** hecho a) (bloque "Calidad del menú" en las instrucciones de la IA) y probado: ✅ plan válido al 3.er intento (7 → 1 → 0 problemas). Mejoró mucho: verdura en comida y cena, aceite solo en ensaladas y tostadas, proteína variada, menos pan (viernes ~220 g frente a ~430). Queda: la grasa del 1.er intento suele quedarse por debajo del 20 % porque la IA elige versiones desnatadas y magras ("comida de deportista"), y el desayuno se repite (avena, leche y plátano 5 días). Siempre hacen falta 3 llamadas: en la web, más espera.
+**Segunda prueba del prompt (desnatados y desayunos):** desayunos variados y lácteos enteros ✅, pero sigue haciendo falta el 3.er intento: la grasa baja los días de **más hidratos** (partido, día antes y carga muy alta). No es un fallo de la IA: a 70 kg, con ~590 g de hidratos y 150 g de proteína, el 20 % de grasa exige ~82 g y ~3.700 kcal. Pregunta añadida al dossier (sección 6, dudas abiertas), también sobre si 7–10 g/kg (V9) es realista para una doble sesión. No se cambia ninguna cifra hasta que responda el dietista.
+
+**2026-12-11: la carga del día se elige por horas** (`carga_del_dia`, `decisiones.md`): solo suaves → baja; alguna media → media (≤ 2 h) o alta (> 2 h); alguna fuerte → alta (≤ 2 h) o muy alta (> 2 h). Ya no basta una doble sesión corta para caer en muy alta (7–10 g/kg, ~3.700 kcal a 70 kg). Sin cifras nuevas. Dossier: pregunta sobre V9 reformulada y filas de las bandas actualizadas, aceptadas el mismo día. **Tests: 271 pasando. Falta el commit.**
 
 **Cambio de metodología (2026-12-07):** hasta terminar v0.1, Claude escribe todo el código y los fallos puestos a propósito están en pausa (`CLAUDE.md` y `decisiones.md`).
 
@@ -33,15 +38,20 @@ _Última actualización: 2026-12-07_
 - **Paso 5b** (Claude): `app/filtro.py` (`evaluar_filtro` → PASA / BLOQUEADO / INCOMPLETO, falla cerrado), `app/formulario.py` (`datos_semana`, `leer_semana`, `mensajes_de_error`) y las plantillas `formulario.html` (preguntas, errores y datos ya escritos) y `profesional.html`. Se acabó el error 500.
 - **Paso 6** (Claude): `app/config.py` (`.env` con `pydantic-settings`, `SecretStr`), `app/ia.py` (`generar_plan`, `revisar_respuesta`, `construir_mensaje`, `ModeloGemini`, `ErrorIA`) y `scripts/probar_ia.py` (prueba manual con la clave). `google-genai==3.7.0` sustituye a `anthropic`.
 - **Ajustes de Gemini tras la primera prueba real** (`decisiones.md`, 2026-12-07): esquema simplificado para Google (`esquema_para_ia()`), `thinking_level=LOW`, tiempo de espera de 240 s, reintentos automáticos de la librería para 500 y 503, mensajes de error según el caso y AFC desactivado.
-- **Tests: 244 pasando.**
+- **Cifra a la que apuntar y reintentos concretos** (`decisiones.md`, 2026-12-07): el mensaje lleva el centro de cada rango (`Rango.centro()`) y cada problema dice cuánto falta o sobra (`pista_ajuste` en `verificacion.py`).
+- **Redondeos y 3 intentos** (`decisiones.md`, 2026-12-07): los textos redondean el valor hacia fuera y los límites hacia dentro (`valor_mostrado`, `limites_mostrados`); `MAX_INTENTOS = 3`.
+- **Carga por horas** (2026-12-11): ver arriba.
+- **Tests: 271 pasando.**
 
 ## Siguiente
-1. **Probar la IA de verdad** (usuario): `python -m scripts.probar_ia` con el `.venv` activo. El `.env` ya está en la raíz con `MODELO_IA=gemini-3.5-flash-lite`.
-   - Historial de la primera prueba (2026-12-07): **504** (tardaba más de 120 s; arreglado con razonamiento bajo y 240 s) → **503** con `gemini-3.8-flash` (saturado; los reintentos funcionaron, pero seguía saturado) → **400 "too many states"** con `gemini-3.5-flash-lite` (esquema demasiado complejo; arreglado con el esquema simplificado). **El arreglo del 400 todavía no se ha probado.**
-   - Si sale el plan: revisar como jugador si los alimentos, las cantidades y las horas tienen sentido con las sesiones.
-   - Si sale `WARNING: Plan rechazado` y luego el plan: normal, ha hecho falta el reintento.
-   - Si salen los dos intentos rechazados: mirar los problemas del WARNING (¿se queda corto de hidratos?) y ajustar las instrucciones del prompt.
-   - Si vuelve un 503: probar más tarde o volver a `gemini-3.8-flash`. Si sale un 429: se ha agotado la cuota del día, que se reinicia a las 9:00 en España.
+0. **Commits** (usuario): primero el del paso 6 (`app/ia.py`, `app/verificacion.py`, sus tests y el prompt del 2026-12-08); después, `Carga del día por horas de entreno` (`app/calendario.py`, `tests/test_calendario.py`, los `motivo` de `app/reglas.py` y los docs). Como `reglas.py` y los docs tienen cambios de las dos cosas, se puede hacer un solo commit con las dos.
+   - a) Mejorar el prompt: **hecho** (2026-12-08).
+   - Historial de las pruebas con Gemini (2026-12-07):
+     - 1.ª: 504 (tardaba > 120 s; razonamiento bajo y 240 s) → 503 con `gemini-3.8-flash` (saturado) → 400 "too many states" con `flash-lite` (esquema simplificado).
+     - 2.ª (`flash-lite`): formato bien, pero los 2 intentos cortos de proteína (100–109 g de 112) e hidratos → cifra objetivo en el mensaje y reintentos con cuánto falta.
+     - 3.ª (`gemini-3.5-flash`): 8 problemas → 1 (grasa ~19,6 % mostrada como "20 %") → redondeos que no engañan y 3 intentos.
+     - 4.ª (`gemini-3.5-flash`): ✅ 4 → 1 → 0 problemas, plan válido. Horarios bien colocados respecto a las sesiones; macros del lunes razonables en una cuenta rápida (la proteína quizá algo infraestimada).
+   - Si algún día fallan los 3 intentos: probar `thinking_level=MEDIUM`. Si sale un 503: probar más tarde. Si sale un 429: cuota del día agotada (se reinicia a las 9:00 en España).
 2. **Probar la web** (usuario): el filtro, los objetivos, la hidratación y los mensajes de error.
 3. **Paso 7** (Claude): `app/planificador.py` y `plan.html`. Para mostrar el plan en la web hay que llamar a la IA desde la ruta (es lenta: unos segundos o más) y mostrar `ErrorIA` como mensaje.
 
@@ -59,10 +69,14 @@ _Última actualización: 2026-12-07_
 - `app/modelos.py:74`: rellenar `# Límites del peso: mínimo ___ porque ___` y aplicar PEP 8 (usuario).
 
 ## Acciones fuera del código
-- **Dietista-nutricionista:** enviarle el dossier de validación, que está en Claude Docs: https://claude.ai/artifact/WpsV2tKhqqXL5wRzRxC7pr. Tiene 14 secciones y una hoja de validación con 25 decisiones (Sí / Cambiar / No). Cuando responda, pasar sus veredictos al código y a `decisiones.md`.
+- **Pregunta para el dietista (2026-12-08):** ¿un objetivo opcional (ganar masa, mantener o perder peso), con qué datos (altura, composición corporal) y con qué límites? Hoy no se hace: la app no fija objetivos de peso (`CLAUDE.md`) y las guías usan g/kg del peso real, que ya refleja la altura. **Añadida al dossier** (2026-12-08): pregunta en las dudas abiertas de la sección 8 y fila **V26** en la hoja de validación (ahora 26 decisiones).
+- **Dietista-nutricionista:** enviarle el dossier de validación, que está en Claude Docs: https://claude.ai/artifact/WpsV2tKhqqXL5wRzRxC7pr. Tiene 14 secciones y una hoja de validación con 26 decisiones (Sí / Cambiar / No). Cuando responda, pasar sus veredictos al código y a `decisiones.md`.
 - **Preparador físico:** generar con otra IA la explicación y las maquetas de la app (el prompt está en la conversación del 2026-12-04) y pedirle su opinión sincera.
 
 ## Lecciones aprendidas
+- **Con IA, una corrección concreta corrige mejor (2026-12-07):** con solo un rango, la IA se queda en el borde; con una cifra objetivo y "faltan 12 g" converge (8 → 1 → 0 problemas). Un fallo **sistemático** (siempre por debajo) indica la causa; uno aleatorio, no.
+- **Redondear para mostrar puede cambiar la conclusión:** 19,6 % mostrado como "20 %; debe estar entre 20 y 35". Cerca de un límite se redondea hacia fuera (el valor) o hacia dentro (el límite). Y `round(x, 6)` antes de `floor`/`ceil` por los decimales binarios.
+- **Optimizar para pasar un control no es hacerlo bien:** la IA añadió aceite a un desayuno de avena con leche para cuadrar la grasa.
 - **Revisión de `Sesion` (2026-12-04):** antes de pedir un cambio, buscar si un test ya cubre ese caso (el "validador para el tipo" ya lo hacía el `StrEnum`). Ignorar en silencio datos que se contradicen (intensidad + RPE) es peligroso: mejor rechazarlos.
 - **Un test tiene que poder fallar:** se comprueba rompiendo el código a propósito y viendo que el test se pone en rojo (así se vio que un empate 4–6/4–6 no lo detectaba el test de las bandas).
 - **Un validador nuevo puede romper los datos de prueba:** el de los solapes tumbó 3 tests cuyas sesiones de ejemplo se pisaban. Eso es bueno: el validador funciona.
@@ -74,6 +88,7 @@ _Última actualización: 2026-12-07_
 - Comparar decimales en los tests con `pytest.approx`.
 
 ## Problemas / notas
+- **Limitación conocida de v0.1:** los macros de cada alimento los estima la IA. La verificación comprueba que las sumas cumplen los objetivos, no que "150 g de pollo = 35 g de proteína" sea verdad. Se resuelve en v0.3 (macros de la BEDCA calculados en código).
 - **Gemini, capa gratuita:** sufre saturación (503) y la cuota diaria es baja y cambia sin aviso. Además, Google puede usar los datos enviados para mejorar sus productos: antes del piloto (v0.5) habrá que pasar a la capa de pago (`decisiones.md`).
 - La clave está en `.env` (raíz del proyecto), nunca en otro sitio. El error real de Google sale en el terminal (`ERROR:app.ia:…`); al jugador le llega un mensaje sencillo.
 - **Guardar antes de probar:** un ● en la pestaña de VS Code significa cambios sin guardar.

@@ -13,6 +13,11 @@ class Rango(BaseModel):
             raise ValueError("El minimo no puede ser mayor que el maximo")
         return self
 
+    def centro(self) -> float:
+        """Punto medio del rango. Se le da a la IA como cifra a la que apuntar: con solo
+        el rango tiende a quedarse en el borde de abajo y un error pequeño la saca fuera."""
+        return (self.minimo + self.maximo) / 2
+
 
 class ObjetivoDiaGramos(BaseModel):
     tipo_dia: TipoDia
@@ -64,26 +69,27 @@ REGLAS_POR_DIA = {
         porcentaje_grasa=Rango(minimo=20, maximo=35),
         motivo="Más hidratos hoy porque mañana hay partido: así llegas con las reservas de energía llenas.",
     ),
-    # Bandas de carga provisionales (decisiones.md, 2026-12-04; dossier V22-V25):
+    # Bandas de carga provisionales (decisiones.md, 2026-12-04; dossier V22-V25).
+    # Qué día cae en cada banda (por horas): app/calendario.py, carga_del_dia (2026-12-11).
     #   muy alta 7-10 (SEÑ 2025 y ACSM 2016, 2-3 h/día), alta 5-7 (ACSM "moderada"),
     #   media 4-6 (inferencia propia entre baja y alta), baja 3-5 (ACSM "ligera").
     TipoDia.CARGA_MUY_ALTA: ObjetivoDiaGporKg(
         rango_hidratos=Rango(minimo=7, maximo=10),
         rango_proteina=Rango(minimo=1.6, maximo=2.2),
         porcentaje_grasa=Rango(minimo=20, maximo=35),
-        motivo="Carga muy alta (doble sesión exigente o más de 2 h): muchos hidratos para rendir y recargar energía.",
+        motivo="Carga muy alta (más de 2 h de entreno con alguna sesión fuerte): muchos hidratos para rendir y recargar energía.",
     ),
     TipoDia.CARGA_ALTA: ObjetivoDiaGporKg(
         rango_hidratos=Rango(minimo=5, maximo=7),
         rango_proteina=Rango(minimo=1.6, maximo=2.2),
         porcentaje_grasa=Rango(minimo=20, maximo=35),
-        motivo="Carga alta (hay una sesión fuerte): hidratos moderados-altos para rendir y recuperar la energía gastada.",
+        motivo="Carga alta (una sesión fuerte, o más de 2 h de entreno medio): hidratos moderados-altos para rendir y recuperar la energía gastada.",
     ),
     TipoDia.CARGA_MEDIA: ObjetivoDiaGporKg(
         rango_hidratos=Rango(minimo=4, maximo=6),
         rango_proteina=Rango(minimo=1.6, maximo=2.2),
         porcentaje_grasa=Rango(minimo=20, maximo=35),
-        motivo="Carga media: hidratos intermedios, entre un día suave y uno fuerte.",
+        motivo="Carga media (entreno medio de hasta 2 h): hidratos intermedios, entre un día suave y uno fuerte.",
     ),
     TipoDia.CARGA_BAJA: ObjetivoDiaGporKg(
         rango_hidratos=Rango(minimo=3, maximo=5),

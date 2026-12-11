@@ -57,6 +57,22 @@ def test_mensaje_lleva_los_rangos_y_las_sesiones():
     assert lunes["sesiones"] == [{"hora": "19:00", "tipo": "pista", "duracion_min": 90}]
 
 
+def test_mensaje_lleva_la_cifra_a_la_que_apuntar():
+    # Carga media a 70 kg: centro de 280-420 = 350, de 112-154 = 133 y de 20-35 % = 27,5 -> 28
+    lunes = json.loads(construir_mensaje(SEMANA, OBJETIVOS, []).split("\n", 1)[1])["dias"][0]
+    assert lunes["hidratos_objetivo_g"] == 350
+    assert lunes["proteina_objetivo_g"] == 133
+    assert lunes["grasa_objetivo_porcentaje"] == 28
+
+
+def test_mensaje_lleva_los_limites_redondeados_hacia_dentro():
+    # A 71,5 kg en carga media: proteína 114,4-157,3 g -> se manda [115, 157], no [114, 157]
+    semana = Semana(dias=SEMANA.dias, peso_kg=71.5)
+    objetivos = [REGLAS_POR_DIA[t].calcular_gramos(71.5, t) for t in clasificar_semana(semana)]
+    lunes = json.loads(construir_mensaje(semana, objetivos, []).split("\n", 1)[1])["dias"][0]
+    assert lunes["proteina_g"] == [115, 157]
+
+
 def test_mensaje_no_lleva_el_peso():
     mensaje = construir_mensaje(SEMANA, OBJETIVOS, [])
     assert "peso" not in mensaje
@@ -104,10 +120,12 @@ def test_respuesta_con_campo_de_mas_no_pasa():
 def test_respuesta_que_no_cumple_los_objetivos_no_pasa():
     plan, problemas = revisar_respuesta(plan_con_poco_hidrato(), OBJETIVOS)
     assert plan is None
-    assert problemas == ["El lunes, hidratos: 243 g; debe estar entre 280 y 420."]
+    assert problemas == [
+        "El lunes, hidratos: 243 g; debe estar entre 280 y 420 (faltan 37 g; apunta a unos 350 g)."
+    ]
 
 
-# --- generar_plan: un reintento como máximo ---
+# --- generar_plan: MAX_INTENTOS (3) como máximo ---
 
 def test_plan_bueno_a_la_primera():
     modelo = ModeloFalso(PLAN_BUENO)
@@ -123,6 +141,7 @@ def test_reintento_con_los_problemas_y_luego_bien():
     assert len(modelo.mensajes) == 2
     # El 2.º mensaje le dice a la IA qué falló
     assert "El lunes, hidratos: 243 g" in modelo.mensajes[1]
+    assert "faltan 37 g" in modelo.mensajes[1]
     assert "no es válida" in modelo.mensajes[1]
 
 
@@ -132,16 +151,25 @@ def test_reintento_tras_json_roto():
     assert "Formato" in modelo.mensajes[1]
 
 
-def test_dos_fallos_dan_error_y_no_hay_tercer_intento():
+def test_bien_al_tercer_intento():
     modelo = ModeloFalso(plan_con_poco_hidrato(), plan_con_poco_hidrato(), PLAN_BUENO)
+    assert generar_plan(SEMANA, OBJETIVOS, [], modelo=modelo)
+    assert len(modelo.mensajes) == 3
+    # El 3.er mensaje lleva los problemas del 2.º intento
+    assert "faltan 37 g" in modelo.mensajes[2]
+
+
+def test_tres_fallos_dan_error_y_no_hay_cuarto_intento():
+    malo = plan_con_poco_hidrato()
+    modelo = ModeloFalso(malo, malo, malo, PLAN_BUENO)
     with pytest.raises(ErrorIA):
         generar_plan(SEMANA, OBJETIVOS, [], modelo=modelo)
-    assert len(modelo.mensajes) == 2
+    assert len(modelo.mensajes) == 3
 
 
 def test_dos_respuestas_vacias_dan_error():
     with pytest.raises(ErrorIA):
-        generar_plan(SEMANA, OBJETIVOS, [], modelo=ModeloFalso("", ""))
+        generar_plan(SEMANA, OBJETIVOS, [], modelo=ModeloFalso("", "", ""))
 
 
 def test_error_del_proveedor_se_propaga_como_error_ia():
