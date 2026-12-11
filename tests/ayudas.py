@@ -27,3 +27,15 @@ def dia_plan_ejemplo() -> dict:
 def plan_ejemplo() -> dict:
     """Semana de 7 días iguales al día de ejemplo."""
     return {"dias": [dia_plan_ejemplo() for _ in range(7)]}
+
+
+class ModeloFalso:
+    """Devuelve las respuestas de la lista, una por llamada, y guarda los mensajes recibidos."""
+
+    def __init__(self, *respuestas):
+        self.respuestas = list(respuestas)
+        self.mensajes = []
+
+    def generar(self, instrucciones: str, mensaje: str) -> str:
+        self.mensajes.append(mensaje)
+        return self.respuestas.pop(0)

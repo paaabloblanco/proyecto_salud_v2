@@ -1,0 +1,22 @@
+{# Trozos de HTML que usan varias plantillas. Se importan con:
+   {% from "_macros.html" import campos_ocultos, boton_generar %} #}
+
+{# Reenvía lo que escribió el jugador (semana, peso y filtro) en campos ocultos.
+   Jinja2 escapa el valor (también las comillas), así que un texto raro no rompe el HTML.
+   El servidor NO se fía de estos campos: los vuelve a validar y a pasar por el filtro. #}
+{% macro campos_ocultos(escrito) %}
+  {% for clave, valor in escrito.items() %}
+  <input type="hidden" name="{{ clave }}" value="{{ valor }}">
+  {% endfor %}
+{% endmacro %}
+
+{# Botón que pide el plan a la IA. El JavaScript mínimo solo evita pulsarlo dos veces
+   (cada pulsación gasta cuota) y avisa de que tarda. #}
+{% macro boton_generar(escrito, texto) %}
+<form method="post" action="/plan/comidas"
+      onsubmit="this.querySelector('button').disabled = true; this.querySelector('.espera').hidden = false;">
+  {{ campos_ocultos(escrito) }}
+  <button type="submit">{{ texto }}</button>
+  <span class="espera motivo" hidden>Generando el plan… puede tardar 1–3 minutos. No cierres la página.</span>
+</form>
+{% endmacro %}

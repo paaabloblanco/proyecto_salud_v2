@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{# Espera: semana (Semana), objetivos (list[ObjetivoDiaGramos], 0 = lunes) y escrito (dict).
+   Y, o bien plan (PlanSemana, ya verificado), o bien error (str, mensaje para el jugador).
+   Todo lo que viene de la IA (nombres de comidas y alimentos) se muestra con {{ }}:
+   Jinja2 lo escapa, así que nunca se interpreta como HTML. #}
+{% from "_macros.html" import boton_generar %}
+
+{% block contenido %}
+{% if error %}
+<div class="errores">
+  <p><strong>{{ error }}</strong></p>
+</div>
+{{ boton_generar(escrito, "Volver a intentarlo") }}
+{% else %}
+<h2>Tu plan de comidas ({{ semana.peso_kg }} kg)</h2>
+<p class="motivo">Las comidas las propone una IA y los macros de cada alimento son estimaciones.
+  El código comprueba que la suma de cada día cumple los objetivos del día.</p>
+
+{% for dia_plan in plan.dias %}
+{% set objetivo = objetivos[loop.index0] %}
+{% set dia = semana.dias[loop.index0] %}
+{% set total = dia_plan.totales() %}
+<h3>{{ NOMBRES_DIAS[loop.index0] }} · {{ ETIQUETAS_TIPO_DIA[objetivo.tipo_dia] }}</h3>
+<p class="motivo">
+  {{ objetivo.motivo }}
+  {% for sesion in dia.sesiones %}
+  <br>{{ sesion.hora.strftime("%H:%M") }} {{ sesion.tipo }} · {{ sesion.duracion_min }} min · {{ sesion.nivel() }}
+  {% endfor %}
+</p>
+<table>
+  <tr><th>Hora</th><th>Comida</th><th>Alimentos</th></tr>
+  {% for comida in dia_plan.comidas %}
+  <tr>
+    <td>{{ comida.hora.strftime("%H:%M") }}</td>
+    <td>{{ comida.nombre }}</td>
+    <td>
+      {% for alimento in comida.alimentos %}
+      {{ alimento.nombre }} ({{ alimento.cantidad_g | round | int }} g){% if not loop.last %}<br>{% endif %}
+      {% endfor %}
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+<p class="motivo">
+  Total del día: hidratos {{ total.hidratos_g | round | int }} g
+  (objetivo {{ objetivo.rango_hidratos_g.minimo | round | int }}–{{ objetivo.rango_hidratos_g.maximo | round | int }}),
+  proteína {{ total.proteina_g | round | int }} g
+  (objetivo {{ objetivo.rango_proteina_g.minimo | round | int }}–{{ objetivo.rango_proteina_g.maximo | round | int }}),
+  grasa {{ total.porcentaje_grasa() | round(1) }} % de la energía
+  (objetivo {{ objetivo.porcentaje_grasa.minimo | int }}–{{ objetivo.porcentaje_grasa.maximo | int }} %).
+</p>
+{% endfor %}
+
+{{ boton_generar(escrito, "Generar otro plan") }}
+{% endif %}
+
+<p><a href="/">← Cambiar la semana</a></p>
+{% endblock %}

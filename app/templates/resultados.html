@@ -1,19 +1,10 @@
 {% extends "base.html" %}
 
 {# Espera: semana (Semana), objetivos (list[ObjetivoDiaGramos]) e hidratacion (list[list[HidratacionSesion]]),
-   en el mismo orden: 0 = lunes. Y base_diaria (str). #}
+   en el mismo orden: 0 = lunes. Y base_diaria (str) y escrito (dict: lo que envió el formulario). #}
+{% from "_macros.html" import boton_generar %}
 
 {% block contenido %}
-{% set nombres = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"] %}
-{% set etiquetas = {
-  "partido": "Partido",
-  "dia_antes_partido": "Día antes de partido",
-  "carga_muy_alta": "Carga muy alta",
-  "carga_alta": "Carga alta",
-  "carga_media": "Carga media",
-  "carga_baja": "Carga baja",
-  "descanso": "Descanso",
-} %}
 <h2>Objetivos de tu semana ({{ semana.peso_kg }} kg)</h2>
 <table>
   <tr><th>Día</th><th>Tipo de día</th><th>Hidratos (g)</th><th>Proteína (g)</th><th>Grasa (% energía)</th></tr>
@@ -21,13 +12,13 @@
   {% set dia = semana.dias[loop.index0] %}
   <tr>
     <td>
-      {{ nombres[loop.index0] }}
+      {{ NOMBRES_DIAS[loop.index0] }}
       {% for sesion in dia.sesiones %}
       <br><span class="motivo">{{ sesion.hora.strftime("%H:%M") }} {{ sesion.tipo }} · {{ sesion.duracion_min }} min · {{ sesion.nivel() }}</span>
       {% endfor %}
     </td>
     <td>
-      {{ etiquetas[objetivo.tipo_dia] }}
+      {{ ETIQUETAS_TIPO_DIA[objetivo.tipo_dia] }}
       <br><span class="motivo">{{ objetivo.motivo }}</span>
     </td>
     <td>{{ objetivo.rango_hidratos_g.minimo | round | int }}–{{ objetivo.rango_hidratos_g.maximo | round | int }}</td>
@@ -42,7 +33,7 @@
 {% for orientaciones in hidratacion %}
 {% set dia = semana.dias[loop.index0] %}
 {% if orientaciones %}
-<h3>{{ nombres[loop.index0] }}</h3>
+<h3>{{ NOMBRES_DIAS[loop.index0] }}</h3>
 <ul>
   {% for h in orientaciones %}
   {% set sesion = dia.sesiones[loop.index0] %}
@@ -59,6 +50,10 @@
 </ul>
 {% endif %}
 {% endfor %}
+
+<h2>Plan de comidas</h2>
+<p>La IA propondrá comidas que cumplan estos objetivos y el código comprobará que los cumplen.</p>
+{{ boton_generar(escrito, "Generar plan de comidas") }}
 
 <p><a href="/">← Cambiar la semana</a></p>
 {% endblock %}

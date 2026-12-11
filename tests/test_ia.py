@@ -14,25 +14,13 @@ from app.ia import (
 )
 from app.modelos import Dia, Semana, Sesion
 from app.reglas import REGLAS_POR_DIA
-from tests.ayudas import plan_ejemplo, sesion
+from tests.ayudas import ModeloFalso, plan_ejemplo, sesion
 
 # Semana de 70 kg con una sesión de carga media cada día: el plan de ejemplo
 # (283 g hidratos, 127 g proteína, 21,9 % grasa) cumple todos los días.
 SEMANA = Semana(dias=[Dia(sesiones=[Sesion(**sesion(hora="19:00"))]) for _ in range(7)], peso_kg=70)
 OBJETIVOS = [REGLAS_POR_DIA[t].calcular_gramos(SEMANA.peso_kg, t) for t in clasificar_semana(SEMANA)]
 PLAN_BUENO = json.dumps(plan_ejemplo())
-
-
-class ModeloFalso:
-    """Devuelve las respuestas de la lista, una por llamada, y guarda los mensajes recibidos."""
-
-    def __init__(self, *respuestas):
-        self.respuestas = list(respuestas)
-        self.mensajes = []
-
-    def generar(self, instrucciones: str, mensaje: str) -> str:
-        self.mensajes.append(mensaje)
-        return self.respuestas.pop(0)
 
 
 def plan_con_poco_hidrato() -> str:

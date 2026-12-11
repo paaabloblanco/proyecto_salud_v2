@@ -10,6 +10,8 @@ _Última actualización: 2026-12-11_
 
 **2026-12-11: la carga del día se elige por horas** (`carga_del_dia`, `decisiones.md`): solo suaves → baja; alguna media → media (≤ 2 h) o alta (> 2 h); alguna fuerte → alta (≤ 2 h) o muy alta (> 2 h). Ya no basta una doble sesión corta para caer en muy alta (7–10 g/kg, ~3.700 kcal a 70 kg). Sin cifras nuevas. Dossier: pregunta sobre V9 reformulada y filas de las bandas actualizadas, aceptadas el mismo día. **Tests: 271 pasando. Falta el commit.**
 
+**2026-12-11: paso 7 hecho en código** (`app/planificador.py`, ruta `POST /plan/comidas`, `plan.html`, `_macros.html`; `decisiones.md`). **291 tests en verde.** Falta probarlo en el navegador con la clave de Gemini (usuario) y el commit.
+
 **Cambio de metodología (2026-12-07):** hasta terminar v0.1, Claude escribe todo el código y los fallos puestos a propósito están en pausa (`CLAUDE.md` y `decisiones.md`).
 
 ## Hecho
