@@ -10,8 +10,11 @@ App web que genera un plan semanal de comidas para jugadores de futsal según su
 ## Regla principal de arquitectura: la IA propone y el código verifica
 1. **Calendario** → cada día tiene de 0 a 3 sesiones (pista, gimnasio o partido) y se clasifica: partido, día antes de partido, carga baja, media, alta o muy alta según sus sesiones, o descanso.
 2. **Motor de reglas** (Python) → cada tipo de día tiene sus objetivos nutricionales y horarios.
-3. **IA** → propone recetas que cumplan esos objetivos y los gustos. Devuelve JSON.
-4. **Código** → comprueba que el plan cumple los objetivos. Si no, se lo devuelve a la IA para que lo ajuste.
+3. **Catálogo** (Python) → el código elige platos revisados, calcula sus macros con tablas oficiales (CIQUAL) y ajusta las raciones.
+4. **Código** → comprueba que el plan cumple los objetivos. Nunca se muestra un plan que no los cumple.
+5. **IA** → solo adapta platos: propone cambiar un ingrediente que no gusta por otro de una lista cerrada. El código lo comprueba y recalcula.
+
+Estado del cambio (2026-12-12): la web aún genera los menús con la IA, hasta conectar el catálogo (`docs/estado.md`).
 
 La IA nunca decide los objetivos nutricionales ni calcula los nutrientes. Eso lo hace siempre el código.
 
@@ -84,6 +87,7 @@ Una tarea está terminada cuando:
 ## Contexto entre sesiones
 - `docs/estado.md`: qué está hecho, qué es lo siguiente y qué problemas hay abiertos. Léelo al empezar cada sesión y actualízalo al terminar.
 - `docs/decisiones.md`: registro breve de cada decisión de diseño y su porqué.
+- `docs/revision_arquitectura.md`: propuestas de mejora por fases, con sus fuentes (2026-12-12).
 
 ## Versión actual: v0.1
 **Objetivo:** una página web donde introduzco mi semana a mano y recibo un plan de comidas por día.
@@ -91,7 +95,7 @@ Una tarea está terminada cuando:
 - Gustos por rechazo: sobre el plan generado, el jugador marca los alimentos que no quiere y se regenera el plan sin ellos. Sin base de datos, la semana y la lista de rechazados viajan en campos ocultos del formulario.
 - El backend clasifica los días (incluido "día antes de partido") y aplica las reglas.
 - **Filtro de seguridad** (menores, alergias, intolerancias, condiciones médicas y TCA) antes de generar el plan.
-- La IA genera el plan y el código valida que el JSON tiene el formato correcto.
+- El código genera el plan con el catálogo de platos y verifica que cumple los objetivos.
 - La página muestra el plan por día, con el motivo de cada ajuste (por ejemplo, "más hidratos hoy porque mañana hay partido").
 - **Hidratación:** para cada sesión, orientación antes (mL según el peso y franja horaria según la hora de la sesión), durante (beber según la sed en cada cambio) y después (reponer con algo salado), más una base diaria orientativa. La calcula el motor de reglas, no la IA.
 - **Calculadora de pesaje** (página aparte): peso antes y después más lo bebido → sudor perdido, % del peso perdido y litros a reponer.
@@ -100,7 +104,7 @@ Una tarea está terminada cuando:
 
 ## Hoja de ruta
 - v0.2: perfil del jugador (los datos que valide el dietista), base de datos y login
-- v0.3: catálogo pequeño de alimentos con nutrientes de la BEDCA, macros calculados y verificados en código (la IA solo elige alimentos y cantidades), y lista de la compra (cantidades, sin precios)
+- v0.3: ampliar el catálogo de platos (el catálogo con CIQUAL y los macros calculados en código se adelantaron a v0.1) y lista de la compra (cantidades, sin precios)
 - v0.4: calendario editable con fechas reales (crear, editar y borrar sesiones)
 - v0.5: despliegue en la nube y piloto con jugadores de mi equipo, con las reglas ya revisadas por el dietista
 - Después: seguimiento (peso, cumplimiento, sensaciones), Google Calendar, versión para equipos (datos de salud: RGPD art. 9, se diseñará aparte), frontend separado y PWA o app móvil

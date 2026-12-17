@@ -1,6 +1,6 @@
 # Planificador de comidas para jugadores de futsal
 
-App web que genera un plan semanal de comidas para jugadores de futsal adultos, de amateurs a profesionales, según su calendario de entrenos y partidos. Los objetivos nutricionales los calcula el código a partir de guías publicadas, y la IA solo propone recetas que el código verifica.
+App web que genera un plan semanal de comidas para jugadores de futsal adultos, de amateurs a profesionales, según su calendario de entrenos y partidos. Los objetivos nutricionales los calcula el código a partir de guías publicadas, y los menús salen de un catálogo de platos con nutrientes de la tabla CIQUAL 2025 (Anses). La conexión del catálogo con la web está en curso: de momento, los menús de la web los propone la IA y el código verifica los totales.
 
 Ver `CLAUDE.md` para la visión y `docs/estado.md` para el estado actual.
 

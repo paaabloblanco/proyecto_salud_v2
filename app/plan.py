@@ -5,8 +5,8 @@ La respuesta de la IA es una entrada NO CONFIABLE: este modelo comprueba su form
 cumpla los objetivos nutricionales lo comprueba aparte la verificación de dominio.
 
 v0.1: sin catálogo de alimentos, los macros de cada alimento los estima la IA y el
-código los suma y los compara con los rangos. En v0.3 los calculará el código con
-la BEDCA (decisiones.md, 2026-12-07).
+código los suma y los compara con los rangos. Los sustituirá el catálogo de
+platos con macros de CIQUAL (app/catalogo.py; decisiones.md, 2026-12-12).
 """
 
 from datetime import time
@@ -19,6 +19,8 @@ MAX_ALIMENTOS_POR_COMIDA = 12
 MIN_COMIDAS_POR_DIA = 3
 MAX_COMIDAS_POR_DIA = 7
 MAX_GRAMOS_ALIMENTO = 1500
+# Las tablas oficiales redondean cada nutriente por separado: el aceite de CIQUAL suma 100,15 g por 100 g.
+MARGEN_REDONDEO = 1.005
 
 KCAL_POR_G_HIDRATOS = 4
 KCAL_POR_G_PROTEINA = 4
@@ -71,7 +73,7 @@ class Alimento(ModeloEstricto):
     def macros_caben_en_la_cantidad(self):
         # 100 g de arroz no pueden tener 150 g de hidratos: un alimento no tiene más
         # gramos de nutrientes que gramos totales.
-        if self.hidratos_g + self.proteina_g + self.grasa_g > self.cantidad_g:
+        if self.hidratos_g + self.proteina_g + self.grasa_g > self.cantidad_g * MARGEN_REDONDEO:
             raise ValueError(f"Los macros de '{self.nombre}' suman más que su cantidad")
         return self
 

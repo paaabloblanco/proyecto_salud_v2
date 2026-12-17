@@ -1,18 +1,13 @@
 # Estado del proyecto
 
-_Última actualización: 2026-12-11_
+_Última actualización: 2026-12-12_
 
 ## 👉 Dónde estamos
-**v0.1: hechos los pasos 4c, 5, 5b y 6. Gemini ya ha devuelto un plan real que pasa la verificación** (2026-12-07, `gemini-3.5-flash`, al 3.er intento). Los cambios de esta sesión (cifra objetivo, reintentos con cuánto falta, redondeos y 3 intentos) tienen los 267 tests en verde, pero **falta el commit** (lo hace el usuario): `Paso 6: cifra objetivo, reintentos con cuánto falta, redondeos que no engañan y 3 intentos`.
+**v0.1, a mitad del cambio al catálogo de platos** (2026-12-12). Los menús de la IA no convencían (combinaciones raras), así que ahora el código monta los menús con platos revisados y macros de CIQUAL. Pasos 1 y 2 de 5 hechos. **La web todavía usa la IA** (paso 7, commit `3078617`). **357 tests en verde.**
 
-**2026-12-08:** hecho a) (bloque "Calidad del menú" en las instrucciones de la IA) y probado: ✅ plan válido al 3.er intento (7 → 1 → 0 problemas). Mejoró mucho: verdura en comida y cena, aceite solo en ensaladas y tostadas, proteína variada, menos pan (viernes ~220 g frente a ~430). Queda: la grasa del 1.er intento suele quedarse por debajo del 20 % porque la IA elige versiones desnatadas y magras ("comida de deportista"), y el desayuno se repite (avena, leche y plátano 5 días). Siempre hacen falta 3 llamadas: en la web, más espera.
-**Segunda prueba del prompt (desnatados y desayunos):** desayunos variados y lácteos enteros ✅, pero sigue haciendo falta el 3.er intento: la grasa baja los días de **más hidratos** (partido, día antes y carga muy alta). No es un fallo de la IA: a 70 kg, con ~590 g de hidratos y 150 g de proteína, el 20 % de grasa exige ~82 g y ~3.700 kcal. Pregunta añadida al dossier (sección 6, dudas abiertas), también sobre si 7–10 g/kg (V9) es realista para una doble sesión. No se cambia ninguna cifra hasta que responda el dietista.
-
-**2026-12-11: la carga del día se elige por horas** (`carga_del_dia`, `decisiones.md`): solo suaves → baja; alguna media → media (≤ 2 h) o alta (> 2 h); alguna fuerte → alta (≤ 2 h) o muy alta (> 2 h). Ya no basta una doble sesión corta para caer en muy alta (7–10 g/kg, ~3.700 kcal a 70 kg). Sin cifras nuevas. Dossier: pregunta sobre V9 reformulada y filas de las bandas actualizadas, aceptadas el mismo día. **Tests: 271 pasando. Falta el commit.**
-
-**2026-12-11: paso 7 hecho en código** (`app/planificador.py`, ruta `POST /plan/comidas`, `plan.html`, `_macros.html`; `decisiones.md`). **291 tests en verde.** Falta probarlo en el navegador con la clave de Gemini (usuario) y el commit.
-
-**Cambio de metodología (2026-12-07):** hasta terminar v0.1, Claude escribe todo el código y los fallos puestos a propósito están en pausa (`CLAUDE.md` y `decisiones.md`).
+- **Falta:** el commit de los pasos 1 y 2 y de esta revisión, y `git push` (hay 2 commits anteriores sin subir).
+- **Revisión de arquitectura hecha:** `docs/revision_arquitectura.md`. La base es buena; son propuestas pendientes de que el usuario decida.
+- **Metodología:** hasta terminar v0.1, Claude escribe todo el código y los fallos puestos a propósito están en pausa (`CLAUDE.md`).
 
 ## Hecho
 - **Paso 0:** repositorio git y GitHub, `.venv`, `requirements.txt` con versiones fijadas, `.gitignore`, `.env.example`, `README.md` y la ruta `GET /`.
@@ -43,26 +38,23 @@ _Última actualización: 2026-12-11_
 - **Cifra a la que apuntar y reintentos concretos** (`decisiones.md`, 2026-12-07): el mensaje lleva el centro de cada rango (`Rango.centro()`) y cada problema dice cuánto falta o sobra (`pista_ajuste` en `verificacion.py`).
 - **Redondeos y 3 intentos** (`decisiones.md`, 2026-12-07): los textos redondean el valor hacia fuera y los límites hacia dentro (`valor_mostrado`, `limites_mostrados`); `MAX_INTENTOS = 3`.
 - **Carga por horas** (2026-12-11): ver arriba.
-- **Tests: 271 pasando.**
+- **Paso 7** (2026-12-11): `app/planificador.py`, ruta `POST /plan/comidas`, `plan.html` y `_macros.html`. Probado por el usuario.
+- **Catálogo, paso 1** (2026-12-12): `app/catalogo.py` y `app/datos/` (34 alimentos de CIQUAL, 10 platos y 3 extras). Al usuario le valen los platos. La avena no le gusta: se trata como alimento rechazado, no se borra.
+- **Catálogo, paso 2** (2026-12-12): `app/montador.py` ajusta las raciones al objetivo y al peso y añade hasta 2 extras. Se ven con `python -m scripts.ver_platos 70 avena`. Sin avena, de 45 a 90 kg sale cualquier combinación en cualquier tipo de día; en carga muy alta falla la mayoría a 95 kg y todas a 100 kg.
 
 ## Siguiente
-0. **Commits** (usuario): primero el del paso 6 (`app/ia.py`, `app/verificacion.py`, sus tests y el prompt del 2026-12-08); después, `Carga del día por horas de entreno` (`app/calendario.py`, `tests/test_calendario.py`, los `motivo` de `app/reglas.py` y los docs). Como `reglas.py` y los docs tienen cambios de las dos cosas, se puede hacer un solo commit con las dos.
-   - a) Mejorar el prompt: **hecho** (2026-12-08).
-   - Historial de las pruebas con Gemini (2026-12-07):
-     - 1.ª: 504 (tardaba > 120 s; razonamiento bajo y 240 s) → 503 con `gemini-3.8-flash` (saturado) → 400 "too many states" con `flash-lite` (esquema simplificado).
-     - 2.ª (`flash-lite`): formato bien, pero los 2 intentos cortos de proteína (100–109 g de 112) e hidratos → cifra objetivo en el mensaje y reintentos con cuánto falta.
-     - 3.ª (`gemini-3.5-flash`): 8 problemas → 1 (grasa ~19,6 % mostrada como "20 %") → redondeos que no engañan y 3 intentos.
-     - 4.ª (`gemini-3.5-flash`): ✅ 4 → 1 → 0 problemas, plan válido. Horarios bien colocados respecto a las sesiones; macros del lunes razonables en una cuenta rápida (la proteína quizá algo infraestimada).
-   - Si algún día fallan los 3 intentos: probar `thinking_level=MEDIUM`. Si sale un 503: probar más tarde. Si sale un 429: cuota del día agotada (se reinicia a las 9:00 en España).
-2. **Probar la web** (usuario): el filtro, los objetivos, la hidratación y los mensajes de error.
-3. **Paso 7** (Claude): `app/planificador.py` y `plan.html`. Para mostrar el plan en la web hay que llamar a la IA desde la ruta (es lenta: unos segundos o más) y mostrar `ErrorIA` como mensaje.
+**Primero, decide el usuario** (`revision_arquitectura.md`):
+1. ¿Conectar la web antes de ampliar a 30 platos? (recomendado: sí)
+2. ¿Primera versión del cambio de ingredientes sin IA, y la IA encima después? (recomendado: sí)
 
-## Pasos que quedan en v0.1
-| # | Paso | Quién |
-|---|---|---|
-| 6b | Gustos por rechazo: modelo de los rechazados (p. ej. `list[str]`), campos ocultos, ruta para regenerar y su hueco en el prompt | Claude |
-| 7 | `app/planificador.py` (calendario → reglas → IA) + `plan.html` con el plan, el motivo de cada ajuste y el aviso visible. La verificación ya existe (`verificacion.py`): aquí se usa | Claude |
-| 7b | Calculadora de pesaje (página aparte): `peso_antes_kg`, `peso_despues_kg` y `bebido_l` → sudor perdido, % del peso perdido y litros a reponer (× 1,25–1,5). Con validación de entradas raras | Claude |
+Orden recomendado para terminar v0.1:
+| # | Paso |
+|---|---|
+| 3a | Elegir la semana sin repetir plato dos días seguidos y poner las horas según las sesiones (hoy son fijas), con los 10 platos que hay |
+| 4 | Conectar el catálogo a la web en lugar de la IA, con mensaje claro si sale `DiaImposible` y lista cerrada de campos ocultos. Quitar de `ia.py` lo que sobre |
+| 3b | Ampliar a unos 30 platos |
+| 5 | Cambiar ingredientes que no gustan por otros de una lista cerrada (sustituye al 6b) |
+| 7b | Calculadora de pesaje (página aparte): `peso_antes_kg`, `peso_despues_kg` y `bebido_l` → sudor perdido, % del peso perdido y litros a reponer (× 1,25–1,5). Con validación de entradas raras |
 
 ## Pendientes pequeños
 - **Constante `VERSION_MOTOR`** en `app/reglas.py` (decisión del 2026-12-04).
@@ -71,6 +63,8 @@ _Última actualización: 2026-12-11_
 - `app/modelos.py:74`: rellenar `# Límites del peso: mínimo ___ porque ___` y aplicar PEP 8 (usuario).
 
 ## Acciones fuera del código
+- **Pregunta nueva para el dietista (2026-12-12), falta añadirla al dossier:** a 70 kg, pasar de 120 a 121 min de entreno fuerte sube los hidratos de 420 a 595 g (centro del rango). ¿Conviene una transición gradual? También debe revisar los platos, las raciones y los mínimos de proteína.
+- **Antes del piloto:** aclarar si las condiciones de Gemini permiten esta app ("not for consumer use", menores de 18 años) y usar la capa de pago.
 - **Pregunta para el dietista (2026-12-08):** ¿un objetivo opcional (ganar masa, mantener o perder peso), con qué datos (altura, composición corporal) y con qué límites? Hoy no se hace: la app no fija objetivos de peso (`CLAUDE.md`) y las guías usan g/kg del peso real, que ya refleja la altura. **Añadida al dossier** (2026-12-08): pregunta en las dudas abiertas de la sección 8 y fila **V26** en la hoja de validación (ahora 26 decisiones).
 - **Dietista-nutricionista:** enviarle el dossier de validación, que está en Claude Docs: https://claude.ai/artifact/WpsV2tKhqqXL5wRzRxC7pr. Tiene 14 secciones y una hoja de validación con 26 decisiones (Sí / Cambiar / No). Cuando responda, pasar sus veredictos al código y a `decisiones.md`.
 - **Preparador físico:** generar con otra IA la explicación y las maquetas de la app (el prompt está en la conversación del 2026-12-04) y pedirle su opinión sincera.
@@ -90,8 +84,8 @@ _Última actualización: 2026-12-11_
 - Comparar decimales en los tests con `pytest.approx`.
 
 ## Problemas / notas
-- **Limitación conocida de v0.1:** los macros de cada alimento los estima la IA. La verificación comprueba que las sumas cumplen los objetivos, no que "150 g de pollo = 35 g de proteína" sea verdad. Se resuelve en v0.3 (macros de la BEDCA calculados en código).
-- **Gemini, capa gratuita:** sufre saturación (503) y la cuota diaria es baja y cambia sin aviso. Además, Google puede usar los datos enviados para mejorar sus productos: antes del piloto (v0.5) habrá que pasar a la capa de pago (`decisiones.md`).
+- **Limitación de la web actual:** los macros de cada alimento los estima la IA; la verificación solo comprueba que las sumas cumplen los objetivos. Se resuelve al conectar el catálogo (paso 4).
+- **Gemini, capa gratuita:** sufre saturación (503) y la cuota diaria es baja y cambia sin aviso (un 429 = cuota agotada). Para usuarios del EEE las condiciones exigen la capa de pago (`revision_arquitectura.md`).
 - La clave está en `.env` (raíz del proyecto), nunca en otro sitio. El error real de Google sale en el terminal (`ERROR:app.ia:…`); al jugador le llega un mensaje sencillo.
 - **Guardar antes de probar:** un ● en la pestaña de VS Code significa cambios sin guardar.
 - **Usar el `.venv`:** con el Python del sistema no está `pytest`.
