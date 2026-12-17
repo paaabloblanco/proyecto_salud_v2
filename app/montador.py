@@ -9,16 +9,21 @@ Cómo funciona (sin IA):
   4. Si no hay ninguna, o los hidratos rozan el mínimo, se prueba con un extra, y después dos.
   5. El resultado pasa por problemas_dia(), la misma verificación de siempre.
 
+montar_semana() elige qué platos van cada día, sin repetir plato dos días seguidos
+si hay alternativa, y monta cada día con montar_dia().
+
 Los límites de ración son una propuesta propia, PENDIENTE DE VALIDAR POR UN DIETISTA-NUTRICIONISTA.
 """
 
+from collections import Counter
+from collections.abc import Iterable
 from datetime import time
 from itertools import combinations, product
 
 from app.catalogo import Catalogo, Grupo, Momento, Plato
-from app.plan import CERO, DiaPlan, Macros
+from app.plan import CERO, DiaPlan, Macros, PlanSemana
 from app.reglas import ObjetivoDiaGramos, Rango
-from app.verificacion import problemas_dia
+from app.verificacion import NOMBRES_DIAS, problemas_dia
 
 # Tamaños de ración que se prueban: de 0,5 a 1,4 veces la del catálogo, de 0,1 en 0,1.
 # Con 1,6 cabían más hidratos sin extras, pero salían platos de 480 g de arroz.
@@ -170,3 +175,56 @@ def montar_dia(
     if reserva is not None:
         return reserva
     raise DiaImposible("Con estos platos no se llega al objetivo del día.")
+
+
+def combinaciones_ordenadas(
+    por_momento: list[list[Plato]], ayer: set[str], usos: Counter
+) -> list[tuple[Plato, ...]]:
+    """Todas las formas de elegir un plato para cada momento del día, de la más variada a la
+    menos: primero las que repiten menos platos de ayer y, a igualdad, las que usan platos
+    menos vistos esta semana. sorted() mantiene el orden del catálogo en los empates, así
+    que el resultado es siempre el mismo."""
+    return sorted(
+        product(*por_momento),
+        key=lambda combo: (
+            sum(p.id in ayer for p in combo),
+            sum(usos[p.id] for p in combo),
+        ),
+    )
+
+
+def montar_semana(
+    catalogo: Catalogo,
+    objetivos: list[ObjetivoDiaGramos],
+    peso_kg: float,
+    rechazados: Iterable[str] = (),
+) -> PlanSemana:
+    """Plan de 7 días (0 = lunes), cada uno verificado contra su objetivo.
+
+    Cada día prueba las combinaciones de platos en orden (combinaciones_ordenadas) y se queda
+    con la primera que cumple. Si solo queda un plato para un momento, se repite: mejor
+    repetir que no dar plan. Lanza DiaImposible, con el nombre del día, si no hay solución.
+    """
+    disponibles = catalogo.sin_rechazados(set(rechazados))
+    por_momento = [[p for p in disponibles if p.momento is m] for m in HORAS]
+    extras = [p for p in disponibles if p.momento is Momento.EXTRA]
+    if not all(por_momento):
+        raise DiaImposible("Sin esos alimentos no quedan platos para alguna comida del día.")
+
+    dias = []
+    ayer: set[str] = set()
+    usos: Counter = Counter()
+    # strict=True: si no llegan 7 objetivos es un error de programación y debe saltar.
+    for nombre, objetivo in zip(NOMBRES_DIAS, objetivos, strict=True):
+        for combo in combinaciones_ordenadas(por_momento, ayer, usos):
+            try:
+                dia = montar_dia(catalogo, list(combo), objetivo, peso_kg, extras)
+            except DiaImposible:
+                continue   # esta combinación no llega: se prueba la siguiente
+            break
+        else:   # el for terminó sin break: ninguna combinación cumple
+            raise DiaImposible(f"El {nombre} no se llega al objetivo con los platos disponibles.")
+        dias.append(dia)
+        ayer = {p.id for p in combo}
+        usos.update(ayer)
+    return PlanSemana(dias=dias)

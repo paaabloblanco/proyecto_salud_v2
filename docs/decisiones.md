@@ -217,3 +217,19 @@ La fuente de nutrientes es **CIQUAL 2025** (Anses, Licencia Abierta, citando la 
 **Decisión:** se mantiene la arquitectura actual (un solo programa, módulos pequeños). Las propuestas de cambio están en `revision_arquitectura.md` y pasarán a este registro cuando el usuario las apruebe.
 **Corrección** a la entrada de 2026-12-07 sobre Gemini: en el EEE, Google aplica a la capa gratuita las condiciones de datos de la de pago (no usa lo enviado para mejorar sus productos). Aun así, para ofrecer la app a usuarios del EEE exige la capa de pago.
 **Porqué:** con dos rutas, añadir capas o servicios daría trabajo sin resolver ningún problema real. Lo urgente es que la web use el catálogo.
+
+## 2026-12-17. Corrección: el catálogo empezó con 10 platos
+**Corrección** a la entrada de 2026-12-12 "Catálogo de platos en lugar de menús inventados por la IA": el paso 1 no se hizo con 8 platos de prueba, sino con 10 platos y 3 extras ricos en hidratos (`app/datos/platos.json`) y 34 alimentos de CIQUAL (`app/datos/alimentos.json`). El resto de la decisión no cambia.
+**Porqué:** el registro no se reescribe; las correcciones se añaden al final.
+
+## 2026-12-17. Segunda opinión externa: qué se adopta
+**Decisión:** (1) `pydantic==2.14.3` se declara en `requirements.txt` (es la versión ya instalada). (2) La web dirá siempre si un alimento es cocido o dará el peso en crudo (paso 4). (3) Antes de ampliar a 30 platos se comprueba cada código de CIQUAL. (4) El cambio de ingredientes se hace primero con reglas y después con la IA, que solo elige IDs de una lista cerrada; se comparan con 20–30 casos y la IA solo se queda si mejora el producto. Cada llamada a la IA se registra (modelo, versión del prompt, tiempo, tokens y resultado de la validación), sin datos personales. (5) **No** se usa RAG para explicar recomendaciones al jugador. Detalle en `revision_arquitectura.md` (puntos 15–20).
+**Porqué:** (1) se importa directamente en 9 módulos; si solo llega como dependencia de otro paquete, una actualización de ese paquete puede cambiarla sin aviso. (2) Casi todo el mundo pesa el arroz y la pasta en crudo: "250 g de arroz" sin más puede llevar a comer unas 2,5 veces más. (3) Que el nombre se parezca no basta: la preparación tiene que coincidir con la referencia. (4) Usar IA donde aporta valor medido, no por usarla; 20–30 casos bastan para saber si merece la pena. (5) Las explicaciones al jugador salen del motor de reglas (`CLAUDE.md`), y las condiciones de Gemini prohíben dar consejo médico. Si se aprende RAG, será en una herramienta interna.
+
+## 2026-12-17. Conectar la web antes de ampliar el catálogo
+**Decisión:** orden para terminar v0.1: 3a (semana y horas con los 10 platos), 4 (web con el catálogo), 3b (30 platos), 5 (cambio de ingredientes) y 7b (pesaje).
+**Porqué:** así se prueba el flujo completo cuanto antes y la web deja de mostrar macros estimados por la IA. Si algo falla al conectar, no se ha invertido trabajo en 20 platos más.
+
+## 2026-12-17. Cómo se eligen los platos de la semana (paso 3a.1)
+**Decisión:** `montar_semana` va día a día (de lunes a domingo). Ordena todas las combinaciones de un plato por momento: primero las que repiten menos platos del día anterior y, a igualdad, las que usan platos menos vistos esa semana. Monta la primera que cumple el objetivo (`montar_dia`). Si tras los rechazos solo queda un plato para un momento, se repite. Si ningún plato cumple un día, `DiaImposible` con el nombre del día. Los extras no cuentan para la variedad. No se mira si el domingo repite con el lunes siguiente.
+**Porqué:** "la primera que cumple, en un orden de más a menos variada" es fácil de entender, de probar y de explicar, y con 10 platos son como mucho 36 combinaciones por día. Repetir es mejor que no dar plan. Una puntuación global de la semana se valorará con 30 platos si hace falta.

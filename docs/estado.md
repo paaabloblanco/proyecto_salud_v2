@@ -1,11 +1,11 @@
 # Estado del proyecto
 
-_Última actualización: 2026-12-12_
+_Última actualización: 2026-12-17_
 
 ## 👉 Dónde estamos
-**v0.1, a mitad del cambio al catálogo de platos** (2026-12-12). Los menús de la IA no convencían (combinaciones raras), así que ahora el código monta los menús con platos revisados y macros de CIQUAL. Pasos 1 y 2 de 5 hechos. **La web todavía usa la IA** (paso 7, commit `3078617`). **357 tests en verde.**
+**v0.1, a mitad del cambio al catálogo de platos** (2026-12-12). Los menús de la IA no convencían (combinaciones raras), así que ahora el código monta los menús con platos revisados y macros de CIQUAL. Pasos 1, 2 y 3a.1 hechos. **La web todavía usa la IA** (paso 7, commit `3078617`). **374 tests en verde.**
 
-- **Falta:** el commit de los pasos 1 y 2 y de esta revisión, y `git push` (hay 2 commits anteriores sin subir).
+- **Subido a GitHub** (2026-12-17): commit `f6b3e66` con los pasos 1 y 2 del catálogo y la revisión, más los pasos 6 y 7.
 - **Revisión de arquitectura hecha:** `docs/revision_arquitectura.md`. La base es buena; son propuestas pendientes de que el usuario decida.
 - **Metodología:** hasta terminar v0.1, Claude escribe todo el código y los fallos puestos a propósito están en pausa (`CLAUDE.md`).
 
@@ -40,20 +40,19 @@ _Última actualización: 2026-12-12_
 - **Carga por horas** (2026-12-11): ver arriba.
 - **Paso 7** (2026-12-11): `app/planificador.py`, ruta `POST /plan/comidas`, `plan.html` y `_macros.html`. Probado por el usuario.
 - **Catálogo, paso 1** (2026-12-12): `app/catalogo.py` y `app/datos/` (34 alimentos de CIQUAL, 10 platos y 3 extras). Al usuario le valen los platos. La avena no le gusta: se trata como alimento rechazado, no se borra.
+- **Catálogo, paso 3a.1** (2026-12-17): `montar_semana` en `app/montador.py` elige los platos de los 7 días: no repite plato dos días seguidos si hay alternativa, reparte los menos usados, prueba la siguiente combinación si una no cumple y lanza `DiaImposible` con el nombre del día. `ver_platos.py` enseña ya una semana. **374 tests en verde.**
 - **Catálogo, paso 2** (2026-12-12): `app/montador.py` ajusta las raciones al objetivo y al peso y añade hasta 2 extras. Se ven con `python -m scripts.ver_platos 70 avena`. Sin avena, de 45 a 90 kg sale cualquier combinación en cualquier tipo de día; en carga muy alta falla la mayoría a 95 kg y todas a 100 kg.
 
 ## Siguiente
-**Primero, decide el usuario** (`revision_arquitectura.md`):
-1. ¿Conectar la web antes de ampliar a 30 platos? (recomendado: sí)
-2. ¿Primera versión del cambio de ingredientes sin IA, y la IA encima después? (recomendado: sí)
+**Decidido (2026-12-17):** se conecta la web con los 10 platos antes de ampliar a 30, y el cambio de ingredientes se hace primero con reglas y la IA encima después, comparándolas (punto 18 de `revision_arquitectura.md`).
 
 Orden recomendado para terminar v0.1:
 | # | Paso |
 |---|---|
-| 3a | Elegir la semana sin repetir plato dos días seguidos y poner las horas según las sesiones (hoy son fijas), con los 10 platos que hay |
-| 4 | Conectar el catálogo a la web en lugar de la IA, con mensaje claro si sale `DiaImposible` y lista cerrada de campos ocultos. Quitar de `ia.py` lo que sobre |
-| 3b | Ampliar a unos 30 platos |
-| 5 | Cambiar ingredientes que no gustan por otros de una lista cerrada (sustituye al 6b) |
+| 3a.2 | Poner las horas de las comidas según las sesiones (hoy son fijas). Antes, decidir con el usuario cómo aplicar V17 (comida 3–4 h antes) y V18 (recuperación en ≤ 2 h) sin desayunos a las 7:00 |
+| 4 | Conectar el catálogo a la web en lugar de la IA, con mensaje claro si sale `DiaImposible` y lista cerrada de campos ocultos. Los rechazados que llegan del navegador se comprueban contra los ids del catálogo (hoy `montar_semana` ignora en silencio un id que no existe). Cada alimento dice si es cocido o da el peso en crudo. Quitar de `ia.py` lo que sobre |
+| 3b | Antes, comprobar uno a uno los códigos de CIQUAL. Después, ampliar a unos 30 platos |
+| 5 | Cambiar ingredientes que no gustan: primero con reglas (lista cerrada) y después con la IA eligiendo IDs que comprueba el código. Comparar las dos con 20–30 casos y registrar cada llamada a la IA (modelo, prompt, tiempo, tokens y validación). Sustituye al 6b |
 | 7b | Calculadora de pesaje (página aparte): `peso_antes_kg`, `peso_despues_kg` y `bebido_l` → sudor perdido, % del peso perdido y litros a reponer (× 1,25–1,5). Con validación de entradas raras |
 
 ## Pendientes pequeños
@@ -63,10 +62,10 @@ Orden recomendado para terminar v0.1:
 - `app/modelos.py:74`: rellenar `# Límites del peso: mínimo ___ porque ___` y aplicar PEP 8 (usuario).
 
 ## Acciones fuera del código
-- **Pregunta nueva para el dietista (2026-12-12), falta añadirla al dossier:** a 70 kg, pasar de 120 a 121 min de entreno fuerte sube los hidratos de 420 a 595 g (centro del rango). ¿Conviene una transición gradual? También debe revisar los platos, las raciones y los mínimos de proteína.
+- **Pregunta para el dietista (2026-12-12):** a 70 kg, pasar de 120 a 121 min de entreno fuerte sube los hidratos de 420 a 595 g (centro del rango). ¿Conviene una transición gradual? **Añadida al dossier** (2026-12-17): pregunta en las dudas abiertas de la sección 3 y fila **V27** en la hoja de validación. **Falta añadir al dossier** que revise los platos, las raciones y los mínimos de proteína del catálogo.
 - **Antes del piloto:** aclarar si las condiciones de Gemini permiten esta app ("not for consumer use", menores de 18 años) y usar la capa de pago.
 - **Pregunta para el dietista (2026-12-08):** ¿un objetivo opcional (ganar masa, mantener o perder peso), con qué datos (altura, composición corporal) y con qué límites? Hoy no se hace: la app no fija objetivos de peso (`CLAUDE.md`) y las guías usan g/kg del peso real, que ya refleja la altura. **Añadida al dossier** (2026-12-08): pregunta en las dudas abiertas de la sección 8 y fila **V26** en la hoja de validación (ahora 26 decisiones).
-- **Dietista-nutricionista:** enviarle el dossier de validación, que está en Claude Docs: https://claude.ai/artifact/WpsV2tKhqqXL5wRzRxC7pr. Tiene 14 secciones y una hoja de validación con 26 decisiones (Sí / Cambiar / No). Cuando responda, pasar sus veredictos al código y a `decisiones.md`.
+- **Dietista-nutricionista:** enviarle el dossier de validación, que está en Claude Docs: https://claude.ai/artifact/WpsV2tKhqqXL5wRzRxC7pr. Tiene 14 secciones y una hoja de validación con 27 decisiones (Sí / Cambiar / No). Cuando responda, pasar sus veredictos al código y a `decisiones.md`.
 - **Preparador físico:** generar con otra IA la explicación y las maquetas de la app (el prompt está en la conversación del 2026-12-04) y pedirle su opinión sincera.
 
 ## Lecciones aprendidas

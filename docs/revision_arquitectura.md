@@ -21,7 +21,7 @@ La base es buena y no hay que rehacer nada. El mayor problema (la IA estima los 
 | 2 | **Escalón en la carga:** un minuto cambia mucho el objetivo | 70 kg, sesión fuerte: 120 min → centro 420 g de hidratos; 121 min → 595 g (+42 %) | Preguntar al dietista si conviene una transición gradual. No cambiar cifras antes |
 | 3 | El catálogo no cubre todos los pesos que admite el formulario (30–200 kg) | Medido sin avena: 45–90 kg, siempre; carga muy alta falla casi siempre a 95 kg y siempre a 100 | Al conectar la web, mensaje claro cuando salga `DiaImposible`, nunca un error 500 |
 | 4 | Los campos ocultos reenvían **todo** lo recibido, también campos desconocidos | Un campo inventado de 0,9 MB vuelve entero en la página | Lista cerrada de campos permitidos en `leer_formulario` |
-| 5 | El trabajo reciente solo está en este ordenador | 2 commits sin subir y los pasos 1 y 2 del catálogo sin commit | Commit y `git push` al acabar cada sesión |
+| 5 | El trabajo reciente solo está en este ordenador | 2 commits sin subir y los pasos 1 y 2 del catálogo sin commit | Commit y `git push` al acabar cada sesión. **Hecho (2026-12-17):** todo subido en `f6b3e66` |
 
 **Sobre el paso 5 (IA cambia ingredientes):** haría primero una versión **sin IA**, en la que el jugador elige entre sustitutos del mismo grupo. Es instantánea, gratis y no falla. La IA se añade encima si mejora la elección. Decide el usuario.
 
@@ -41,6 +41,20 @@ La base es buena y no hay que rehacer nada. El mayor problema (la IA estima los 
 | 12 | Sin cabeceras de seguridad y con `/docs` público | CSP, `nosniff`, `Referrer-Policy`; HTTPS y HSTS; desactivar `/docs` y `/openapi.json` |
 | 13 | **Condiciones de Gemini** | Ver abajo |
 | 14 | Reglas, platos y raciones sin validar | Veredicto del dietista. Sigue siendo el bloqueo principal y no depende del código |
+
+## Segunda opinión externa (2026-12-17)
+Una revisión externa del repositorio coincide en lo principal: IA solo para adaptar platos con una lista cerrada, primero restricciones obligatorias y después calidad, y no añadir tecnologías por modernizar. Lo que se toma:
+
+| # | Punto | Cuándo |
+|---|---|---|
+| 15 | Declarar `pydantic` en `requirements.txt` (se importa en 9 módulos y solo llegaba como dependencia de otra) | **Hecho (2026-12-17):** `pydantic==2.14.3`, la versión ya instalada |
+| 16 | **Cocido o en crudo:** la mayoría pesa el arroz y la pasta en crudo. Si la web dice "250 g de arroz" sin más, alguien comerá unas 2,5 veces más. Cada alimento debe decir su estado ("arroz cocido") o dar el peso en crudo | Paso 4 (conectar la web) |
+| 17 | Comprobar uno a uno que cada código de CIQUAL es la preparación que dice el nombre (34 alimentos hoy) | Antes del paso 3b (30 platos) |
+| 18 | Sustitución de ingredientes: primero reglas (sistema A), después IA con IDs comprobados por el código (sistema B), y compararlas con **20–30 casos** (validez, si es buena sustitución, tiempo y coste). La IA solo se queda si mejora el producto | Paso 5 |
+| 19 | Registrar en cada llamada a la IA modelo, versión del prompt, tiempo, tokens y resultado de la validación, sin datos personales | Con el paso 5 o en v0.2 |
+| 20 | Capas (presentación, casos de uso, dominio, infraestructura) solo como mapa mental: los módulos actuales ya encajan y no se crean carpetas | — |
+
+**Lo que no se toma:** RAG para explicar recomendaciones al jugador. Choca con `CLAUDE.md` (las explicaciones salen del motor de reglas, nunca del modelo) y con las condiciones de Gemini (no dar consejo médico). Si se quiere aprender RAG, en una herramienta interna (buscar en las fuentes científicas al preparar el dossier), nunca en lo que ve el jugador.
 
 ## Condiciones de Gemini (versión del 2026-03-23)
 - Para usuarios del EEE, Suiza o Reino Unido **solo se pueden usar los servicios de pago**.

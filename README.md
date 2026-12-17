@@ -16,4 +16,10 @@ copy .env.example .env      # y pon tu clave en .env
 uvicorn app.main:app --reload
 ```
 
-Abre http://127.0.0.1:8000. Para los tests: `pytest`.
+Abre http://127.0.0.1:8000. Para los tests: `pytest -v`.
+
+Para ver los platos del catálogo y cómo queda un día de cada tipo, sin IA ni internet:
+
+```powershell
+python -m scripts.ver_platos 70 avena   # 70 kg, sin avena
+```

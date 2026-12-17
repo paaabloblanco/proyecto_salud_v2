@@ -4,9 +4,15 @@ import pytest
 
 from app.calendario import TipoDia
 from app.catalogo import Grupo, Momento, cargar_catalogo
-from app.montador import FACTORES, HORAS, DiaImposible, adaptar_al_peso, distancia, escalar, justo_de_hidratos, montar_dia, redondear
+from app import montador
+from app.montador import (
+    FACTORES, HORAS, DiaImposible, adaptar_al_peso, combinaciones_ordenadas, distancia, escalar,
+    justo_de_hidratos, montar_dia, montar_semana, redondear,
+)
 from app.reglas import REGLAS_POR_DIA, Rango
-from app.verificacion import problemas_dia
+from collections import Counter
+
+from app.verificacion import problemas_dia, problemas_plan
 
 CATALOGO = cargar_catalogo()
 GRUPOS = {a.id: a.grupo for a in CATALOGO.alimentos}
@@ -124,3 +130,110 @@ def test_rechazar_avena_quita_sus_platos_y_deja_para_todo_el_dia():
 
 def test_sin_rechazados_estan_todos():
     assert CATALOGO.sin_rechazados(set()) == CATALOGO.platos
+
+
+# --- montar_semana ---
+
+# Una semana típica: partido el sábado y descanso el domingo.
+SEMANA = [TipoDia.CARGA_MEDIA, TipoDia.CARGA_ALTA, TipoDia.CARGA_MUY_ALTA, TipoDia.CARGA_ALTA,
+          TipoDia.DIA_ANTES_PARTIDO, TipoDia.PARTIDO, TipoDia.DESCANSO]
+NOMBRES_PLATOS = {p.nombre for p in CATALOGO.platos if p.momento is not Momento.EXTRA}
+
+
+def objetivos_semana(peso_kg: float = 70):
+    return [objetivo(tipo, peso_kg) for tipo in SEMANA]
+
+
+def platos_del_dia(dia) -> set[str]:
+    """Nombres de los platos principales de un día (sin los extras)."""
+    return {c.nombre for c in dia.comidas} & NOMBRES_PLATOS
+
+
+@pytest.mark.parametrize("peso_kg", [50, 70, 90])
+def test_la_semana_cumple_todos_los_objetivos(peso_kg):
+    metas = objetivos_semana(peso_kg)
+    plan = montar_semana(CATALOGO, metas, peso_kg)
+    assert len(plan.dias) == 7
+    assert problemas_plan(plan, metas) == []
+
+
+@pytest.mark.parametrize("rechazados", [(), ("avena",)])
+def test_no_repite_plato_dos_dias_seguidos_si_hay_alternativa(rechazados):
+    plan = montar_semana(CATALOGO, objetivos_semana(), 70, rechazados)
+    for ayer, hoy in zip(plan.dias, plan.dias[1:]):
+        assert platos_del_dia(ayer) & platos_del_dia(hoy) == set()
+
+
+def test_cada_dia_tiene_un_plato_de_cada_momento():
+    plan = montar_semana(CATALOGO, objetivos_semana(), 70)
+    for dia in plan.dias:
+        assert len(platos_del_dia(dia)) == len(HORAS)
+
+
+def test_reparte_los_platos_a_lo_largo_de_la_semana():
+    plan = montar_semana(CATALOGO, objetivos_semana(), 70)
+    usados = set().union(*(platos_del_dia(d) for d in plan.dias))
+    assert usados == NOMBRES_PLATOS   # con 7 días caben los 10 platos
+
+
+def test_respeta_los_rechazados():
+    plan = montar_semana(CATALOGO, objetivos_semana(), 70, ["avena", "atun_lata"])
+    nombres = {a.nombre for d in plan.dias for c in d.comidas for a in c.alimentos}
+    assert "Copos de avena" not in nombres
+    assert not any("Atún" in n for n in nombres)
+
+
+def test_si_solo_queda_un_plato_lo_repite_en_vez_de_fallar():
+    # Sin ternera solo queda una comida: arroz con pollo.
+    comidas = [p for p in CATALOGO.sin_rechazados({"ternera_picada"}) if p.momento is Momento.COMIDA]
+    assert [p.id for p in comidas] == ["arroz_pollo"]
+    plan = montar_semana(CATALOGO, objetivos_semana(), 70, ["ternera_picada"])
+    assert all(PLATOS["arroz_pollo"].nombre in platos_del_dia(d) for d in plan.dias)
+
+
+def test_si_una_combinacion_no_cumple_prueba_la_siguiente(monkeypatch):
+    original = montador.montar_dia
+
+    def sin_tostadas_con_jamon(catalogo, platos, *resto):
+        if PLATOS["tostadas_jamon"] in platos:
+            raise DiaImposible("finge que este día no cuadra")
+        return original(catalogo, platos, *resto)
+
+    monkeypatch.setattr(montador, "montar_dia", sin_tostadas_con_jamon)
+    plan = montar_semana(CATALOGO, objetivos_semana(), 70)
+    assert all(PLATOS["tostadas_jamon"].nombre not in platos_del_dia(d) for d in plan.dias)
+
+
+def test_si_un_dia_no_tiene_solucion_dice_cual(monkeypatch):
+    def nunca(*argumentos):
+        raise DiaImposible("finge que no cuadra")
+
+    monkeypatch.setattr(montador, "montar_dia", nunca)
+    with pytest.raises(DiaImposible, match="lunes"):
+        montar_semana(CATALOGO, objetivos_semana(), 70)
+
+
+def test_sin_platos_para_un_momento_da_error_claro():
+    # Pan y avena están en los 3 desayunos.
+    with pytest.raises(DiaImposible, match="no quedan platos"):
+        montar_semana(CATALOGO, objetivos_semana(), 70, ["pan_blanco", "avena"])
+
+
+@pytest.mark.parametrize("cuantos", [0, 6, 8])
+def test_sin_7_objetivos_da_error(cuantos):
+    with pytest.raises(ValueError):
+        montar_semana(CATALOGO, [objetivo(TipoDia.DESCANSO)] * cuantos, 70)
+
+
+def test_combinaciones_ordenadas_pone_primero_lo_que_no_se_repite():
+    desayunos = [PLATOS["tostadas_jamon"], PLATOS["avena_platano"]]
+    comidas = [PLATOS["arroz_pollo"], PLATOS["macarrones_bolonesa"]]
+    orden = combinaciones_ordenadas([desayunos, comidas], {"tostadas_jamon", "arroz_pollo"}, Counter())
+    assert [p.id for p in orden[0]] == ["avena_platano", "macarrones_bolonesa"]
+    assert [p.id for p in orden[-1]] == ["tostadas_jamon", "arroz_pollo"]
+
+
+def test_combinaciones_ordenadas_a_igualdad_usa_lo_menos_visto():
+    desayunos = [PLATOS["tostadas_jamon"], PLATOS["avena_platano"], PLATOS["tostadas_huevo"]]
+    orden = combinaciones_ordenadas([desayunos], set(), Counter({"tostadas_jamon": 2, "avena_platano": 1}))
+    assert [combo[0].id for combo in orden] == ["tostadas_huevo", "avena_platano", "tostadas_jamon"]
