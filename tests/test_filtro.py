@@ -53,3 +53,34 @@ def test_si_bloquea_aunque_falten_otras():
 def test_campo_inventado_no_desactiva_el_filtro():
     datos = respuestas(filtro_menor="si", saltar_filtro="1", filtro_activo="no")
     assert evaluar_filtro(datos) is ResultadoFiltro.BLOQUEADO
+
+
+
+# --- Campos repetidos (lo encontró /code-review) ---
+
+class FormularioRepetido(dict):
+    """Imita el formulario web: getlist() da todos los valores; get(), solo el último."""
+
+    def getlist(self, campo):
+        return self.get_todos(campo)
+
+    def get_todos(self, campo):
+        valor = dict.get(self, campo)
+        return valor if isinstance(valor, list) else ([] if valor is None else [valor])
+
+    def get(self, campo, defecto=None):
+        todos = self.get_todos(campo)
+        return todos[-1] if todos else defecto
+
+
+@pytest.mark.parametrize("campo", CAMPOS)
+@pytest.mark.parametrize("repetido", [["si", "no"], ["no", "si"], ["no", "si", "no"]])
+def test_un_si_repetido_con_un_no_bloquea(campo, repetido):
+    datos = FormularioRepetido(respuestas(**{campo: repetido}))
+    assert evaluar_filtro(datos) is ResultadoFiltro.BLOQUEADO
+
+
+@pytest.mark.parametrize("repetido", [["no", "no"], ["no", ""], ["no", "quizas"]])
+def test_dos_valores_sin_si_no_pasan(repetido):
+    datos = FormularioRepetido(respuestas(filtro_tca=repetido))
+    assert evaluar_filtro(datos) is ResultadoFiltro.INCOMPLETO

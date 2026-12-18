@@ -31,11 +31,22 @@ class ResultadoFiltro(StrEnum):
     INCOMPLETO = "incompleto"    # falta alguna respuesta o es un valor raro
 
 
+def valores(formulario, campo: str) -> list:
+    """TODOS los valores de un campo. Un formulario puede repetir un campo
+    (filtro_alergias=si&filtro_alergias=no) y get() solo devuelve el último: el "sí" se
+    perdería. Los formularios web tienen getlist(); un dict normal (tests), solo get()."""
+    if hasattr(formulario, "getlist"):
+        return list(formulario.getlist(campo))
+    valor = formulario.get(campo)
+    return [] if valor is None else [valor]
+
+
 def evaluar_filtro(formulario) -> ResultadoFiltro:
-    """Evalúa las 4 respuestas. Un "sí" bloquea aunque falten otras respuestas."""
-    respuestas = [formulario.get(campo) for campo in PREGUNTAS]
-    if SI in respuestas:
+    """Evalúa las 4 respuestas. Un "sí" bloquea aunque falten otras respuestas o vaya
+    acompañado de un "no" en el mismo campo. Solo pasa con exactamente un "no" por pregunta."""
+    respuestas = [valores(formulario, campo) for campo in PREGUNTAS]
+    if any(SI in lista for lista in respuestas):
         return ResultadoFiltro.BLOQUEADO
-    if all(respuesta == NO for respuesta in respuestas):
+    if all(lista == [NO] for lista in respuestas):
         return ResultadoFiltro.PASA
     return ResultadoFiltro.INCOMPLETO

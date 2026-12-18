@@ -5,9 +5,9 @@ from datetime import time
 import pytest
 from pydantic import ValidationError
 
-from app.catalogo import AlimentoCatalogo, Catalogo, Momento, cargar_catalogo
+from app.catalogo import AlimentoCatalogo, Catalogo, Momento, Peso, cargar_catalogo
 
-ARROZ = {"id": "arroz", "nombre": "Arroz", "grupo": "hidratos", "codigo_ciqual": "1",
+ARROZ = {"id": "arroz", "nombre": "Arroz", "grupo": "hidratos", "peso": "cocinado", "codigo_ciqual": "1",
          "hidratos_100g": 30, "proteina_100g": 3, "grasa_100g": 1}
 POLLO = ARROZ | {"id": "pollo", "nombre": "Pollo", "grupo": "proteina",
                  "hidratos_100g": 0, "proteina_100g": 30, "grasa_100g": 2}
@@ -53,6 +53,7 @@ def test_servir_suma_los_ingredientes_del_plato():
     ([ARROZ, ARROZ], [], "ids repetidos"),
     ([ARROZ], [plato(("arroz", 100)), plato(("arroz", 200))], "ids repetidos"),
     ([ARROZ], [plato(("arroz", 100), ("arroz", 50))], "repite un ingrediente"),
+    ([ARROZ, POLLO | {"nombre": "Arroz"}], [], "nombres de alimento repetidos"),
 ])
 def test_catalogo_mal_escrito_da_error(alimentos, platos, mensaje):
     with pytest.raises(ValidationError, match=mensaje):
@@ -90,3 +91,24 @@ def test_comidas_y_cenas_llevan_hidratos_proteina_y_verdura():
     for p in catalogo.platos:
         if p.momento in (Momento.COMIDA, Momento.CENA):
             assert {"hidratos", "proteina", "verdura"} <= {grupos[i.alimento] for i in p.ingredientes}, p.id
+
+
+def test_alimento_sin_peso_no_se_carga():
+    """Cada alimento tiene que decir cómo se pesa: no hay valor por defecto."""
+    sin_peso = {k: v for k, v in ARROZ.items() if k != "peso"}
+    with pytest.raises(ValidationError):
+        AlimentoCatalogo(**sin_peso)
+
+
+def test_el_arroz_y_la_pasta_se_pesan_cocinados():
+    catalogo = cargar_catalogo()
+    assert catalogo.alimento("arroz_cocido").peso is Peso.COCINADO
+    assert catalogo.alimento("pasta_cocida").peso is Peso.COCINADO
+    assert catalogo.alimento("pan_blanco").peso is Peso.TAL_CUAL
+
+
+def test_alimento_por_id_y_por_nombre():
+    catalogo = cargar_catalogo()
+    assert catalogo.alimento("no_existe") is None
+    assert catalogo.por_nombre()["Arroz blanco cocido"].id == "arroz_cocido"
+    assert len(catalogo.por_nombre()) == len(catalogo.alimentos)

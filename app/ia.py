@@ -46,7 +46,8 @@ class ErrorIA(Exception):
 
 
 class ModeloTexto(Protocol):
-    def generar(self, instrucciones: str, mensaje: str) -> str: ...
+    # esquema: JSON Schema de la respuesta. None = el del plan (PlanSemana).
+    def generar(self, instrucciones: str, mensaje: str, esquema: dict | None = None) -> str: ...
 
 
 INSTRUCCIONES = """\
@@ -253,14 +254,14 @@ class ModeloGemini:
             ),
         )
 
-    def generar(self, instrucciones: str, mensaje: str) -> str:
+    def generar(self, instrucciones: str, mensaje: str, esquema: dict | None = None) -> str:
         import httpx
         from google.genai import errors
 
         config = self._types.GenerateContentConfig(
             system_instruction=instrucciones,
             response_mime_type="application/json",
-            response_json_schema=esquema_para_ia(),
+            response_json_schema=esquema if esquema is not None else esquema_para_ia(),
             max_output_tokens=MAX_TOKENS_SALIDA,
             # Razonamiento bajo: con el nivel por defecto tardaba más de 2 min y Google cortaba.
             # Si falla algún gramo, lo detecta verificacion.py y se reintenta.

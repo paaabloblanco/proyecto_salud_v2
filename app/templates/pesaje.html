@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% from "_macros.html" import preguntas_filtro %}
+
+{# Espera: datos (dict: lo que escribió el jugador), preguntas (las del filtro), errores (list[str]) y, si el cálculo fue bien,
+   resultado (ResultadoPesaje). Todo lo calcula app/pesaje.py. #}
+
+{% block titulo %}Calculadora de pesaje · Planificador futsal{% endblock %}
+
+{% block contenido %}
+<h2>Calculadora de pesaje</h2>
+<p class="motivo">Pésate justo antes y justo después de la sesión, con poca ropa y seco (sin sudor
+  ni la ropa mojada). Apunta lo que bebas durante la sesión.</p>
+
+{% if errores %}
+<div class="errores">
+  {% for error in errores %}<p>{{ error }}</p>{% endfor %}
+</div>
+{% endif %}
+
+<form method="post" action="/pesaje">
+  <h3>Antes de empezar</h3>
+  <p class="motivo">Si alguna respuesta es "sí", esta calculadora no es para ti: lo mejor es que te oriente un profesional.</p>
+  {{ preguntas_filtro(preguntas, datos) }}
+  <p><label>Peso antes (kg)
+    <input type="number" name="peso_antes_kg" step="0.1" min="30" max="200" required value="{{ datos.get('peso_antes_kg', '') }}">
+  </label></p>
+  <p><label>Peso después (kg)
+    <input type="number" name="peso_despues_kg" step="0.1" min="30" max="200" required value="{{ datos.get('peso_despues_kg', '') }}">
+  </label></p>
+  <p><label>Bebido durante la sesión (litros)
+    <input type="number" name="bebido_l" step="0.05" min="0" max="10" required value="{{ datos.get('bebido_l', '') }}">
+  </label></p>
+  <p><label>Duración de la sesión (min, opcional)
+    <input type="number" name="duracion_min" step="1" min="1" max="360" value="{{ datos.get('duracion_min', '') }}">
+  </label></p>
+  <button type="submit">Calcular</button>
+</form>
+
+{% if resultado %}
+<h3>Resultado</h3>
+<table>
+  <tr><td>Peso perdido</td><td>{{ "%.1f" | format(resultado.perdida_kg) }} kg ({{ "%.1f" | format(resultado.porcentaje) }} % de tu peso)</td></tr>
+  <tr><td>Sudor perdido</td><td>{{ "%.1f" | format(resultado.sudor_l) }} L{% if resultado.tasa_l_h is not none %} ({{ "%.1f" | format(resultado.tasa_l_h) }} L por hora){% endif %}</td></tr>
+  {% if resultado.reponer_l %}
+  <tr><td>Para reponer</td><td>{{ "%.1f" | format(resultado.reponer_l.minimo) }}–{{ "%.1f" | format(resultado.reponer_l.maximo) }} L</td></tr>
+  {% endif %}
+</table>
+<p><strong>{{ resultado.valoracion }}</strong></p>
+<ul>
+  {% for consejo in resultado.consejos %}<li>{{ consejo }}</li>{% endfor %}
+</ul>
+{% endif %}
+
+<p><a href="/">← Volver al planificador</a></p>
+{% endblock %}

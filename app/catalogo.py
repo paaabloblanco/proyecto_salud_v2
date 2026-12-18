@@ -34,6 +34,13 @@ class Grupo(StrEnum):
     DULCE = "dulce"
 
 
+class Peso(StrEnum):
+    """Cómo se pesa la cantidad del plan. Casi todo el mundo pesa el arroz y la pasta en crudo:
+    "250 g de arroz" sin más puede llevar a comer unas 2,5 veces más (decisiones.md, 2026-12-17)."""
+    COCINADO = "cocinado"   # ya hecho: arroz cocido, pollo a la plancha...
+    TAL_CUAL = "tal_cual"   # como se compra o se sirve: pan, yogur, fruta, aceite...
+
+
 class Momento(StrEnum):
     DESAYUNO = "desayuno"
     COMIDA = "comida"
@@ -46,6 +53,7 @@ class AlimentoCatalogo(ModeloEstricto):
     id: str = Field(min_length=1)
     nombre: str = Field(min_length=1, max_length=MAX_LARGO_NOMBRE)
     grupo: Grupo
+    peso: Peso
     codigo_ciqual: str = Field(min_length=1)   # para poder comprobar cada cifra en la tabla
     hidratos_100g: float = Field(ge=0, le=100)
     proteina_100g: float = Field(ge=0, le=100)
@@ -93,6 +101,10 @@ class Catalogo(ModeloEstricto):
         ids_platos = [p.id for p in self.platos]
         if len(set(ids)) != len(ids) or len(set(ids_platos)) != len(ids_platos):
             raise ValueError("Hay ids repetidos en el catálogo")
+        # El plan guarda el nombre del alimento; para volver a su id, el nombre no se puede repetir.
+        nombres = [a.nombre for a in self.alimentos]
+        if len(set(nombres)) != len(nombres):
+            raise ValueError("Hay nombres de alimento repetidos en el catálogo")
         for plato in self.platos:
             usados = [i.alimento for i in plato.ingredientes]
             if len(set(usados)) != len(usados):
@@ -101,6 +113,14 @@ class Catalogo(ModeloEstricto):
             if desconocidos:
                 raise ValueError(f"El plato '{plato.id}' usa alimentos que no existen: {sorted(desconocidos)}")
         return self
+
+    def alimento(self, id_: str) -> AlimentoCatalogo | None:
+        """El alimento con ese id, o None si no existe."""
+        return next((a for a in self.alimentos if a.id == id_), None)
+
+    def por_nombre(self) -> dict[str, AlimentoCatalogo]:
+        """Nombre -> alimento, para saber de qué alimento del catálogo sale cada línea del plan."""
+        return {a.nombre: a for a in self.alimentos}
 
     def sin_rechazados(self, rechazados: set[str]) -> list[Plato]:
         """Platos que no llevan ningún alimento rechazado (ids). Es para GUSTOS: las alergias

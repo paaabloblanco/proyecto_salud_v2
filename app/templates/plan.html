@@ -1,24 +1,47 @@
 {% extends "base.html" %}
 
-{# Espera: semana (Semana), objetivos (list[ObjetivoDiaGramos], 0 = lunes) y escrito (dict).
-   Y, o bien plan (PlanSemana, ya verificado), o bien error (str, mensaje para el jugador).
-   Todo lo que viene de la IA (nombres de comidas y alimentos) se muestra con {{ }}:
-   Jinja2 lo escapa, así que nunca se interpreta como HTML. #}
-{% from "_macros.html" import boton_generar %}
+{# Espera: semana (Semana) y escrito (dict: los campos de la semana, lista cerrada).
+   Y, o bien resultado (ResultadoPlan, ya verificado) y por_nombre (nombre -> AlimentoCatalogo),
+   o bien error (str, mensaje para el jugador) y quitados (list[AlimentoCatalogo], puede estar vacía).
+   Todo se muestra con {{ }}: Jinja2 lo escapa, así que nunca se interpreta como HTML. #}
+{% from "_macros.html" import boton_generar, campos_ocultos %}
+
+{# Casillas de alimentos: marcadas = quitados. Comparten el nombre de campo CAMPO_RECHAZADO. #}
+{% macro casillas(alimentos, marcadas) %}
+  {% for alimento in alimentos %}
+  <label class="casilla">
+    <input type="checkbox" name="{{ CAMPO_RECHAZADO }}" value="{{ alimento.id }}"{% if marcadas %} checked{% endif %}>
+    {{ alimento.nombre }}
+  </label>
+  {% endfor %}
+{% endmacro %}
 
 {% block contenido %}
 {% if error %}
 <div class="errores">
   <p><strong>{{ error }}</strong></p>
 </div>
+{% if quitados %}
+<form method="post" action="/plan/comidas">
+  {{ campos_ocultos(escrito) }}
+  <p>Alimentos que has quitado. Desmarca los que quieras recuperar:</p>
+  {{ casillas(quitados, true) }}
+  <p><button type="submit">Generar de nuevo</button></p>
+</form>
+{% elif not sin_reintento %}
 {{ boton_generar(escrito, "Volver a intentarlo") }}
+{% endif %}
+
 {% else %}
+{% set plan = resultado.plan %}
 <h2>Tu plan de comidas ({{ semana.peso_kg }} kg)</h2>
-<p class="motivo">Las comidas las propone una IA y los macros de cada alimento son estimaciones.
-  El código comprueba que la suma de cada día cumple los objetivos del día.</p>
+<p class="motivo">Los platos salen de un catálogo revisado y los macros de cada alimento, de la tabla
+  CIQUAL (Anses, 2025). El código ajusta las raciones y comprueba que cada día cumple sus objetivos.
+  Las cantidades marcadas como <em>peso cocinado</em> son del alimento ya hecho, no en crudo.</p>
 
 {% for dia_plan in plan.dias %}
-{% set objetivo = objetivos[loop.index0] %}
+{% set objetivo = resultado.objetivos[loop.index0] %}
+{% set horario = resultado.horarios[loop.index0] %}
 {% set dia = semana.dias[loop.index0] %}
 {% set total = dia_plan.totales() %}
 <h3>{{ NOMBRES_DIAS[loop.index0] }} · {{ ETIQUETAS_TIPO_DIA[objetivo.tipo_dia] }}</h3>
@@ -28,6 +51,16 @@
   <br>{{ sesion.hora.strftime("%H:%M") }} {{ sesion.tipo }} · {{ sesion.duracion_min }} min · {{ sesion.nivel() }}
   {% endfor %}
 </p>
+{% if horario.motivos %}
+<ul class="motivo">
+  {% for motivo in horario.motivos %}<li>{{ motivo }}</li>{% endfor %}
+</ul>
+{% endif %}
+{% if horario.avisos %}
+<ul class="aviso-horario">
+  {% for aviso in horario.avisos %}<li>{{ aviso }}</li>{% endfor %}
+</ul>
+{% endif %}
 <table>
   <tr><th>Hora</th><th>Comida</th><th>Alimentos</th></tr>
   {% for comida in dia_plan.comidas %}
@@ -36,7 +69,7 @@
     <td>{{ comida.nombre }}</td>
     <td>
       {% for alimento in comida.alimentos %}
-      {{ alimento.nombre }} ({{ alimento.cantidad_g | round | int }} g){% if not loop.last %}<br>{% endif %}
+      {{ alimento.nombre }} ({{ alimento.cantidad_g | round | int }} g{% if por_nombre[alimento.nombre].peso == PESO_COCINADO %}, peso cocinado{% endif %}){% if not loop.last %}<br>{% endif %}
       {% endfor %}
     </td>
   </tr>
@@ -52,7 +85,17 @@
 </p>
 {% endfor %}
 
-{{ boton_generar(escrito, "Generar otro plan") }}
+<h2>¿Algo que no te guste?</h2>
+<form method="post" action="/plan/comidas">
+  {{ campos_ocultos(escrito) }}
+  <p>Marca los alimentos que no quieres y se monta otro plan sin ellos.</p>
+  {{ casillas(resultado.alimentos, false) }}
+  {% if resultado.rechazados %}
+  <p class="motivo">Ya quitados (desmárcalos para recuperarlos):</p>
+  {{ casillas(resultado.rechazados, true) }}
+  {% endif %}
+  <p><button type="submit">Generar otro plan</button></p>
+</form>
 {% endif %}
 
 <p><a href="/">← Cambiar la semana</a></p>

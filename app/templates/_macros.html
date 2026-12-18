@@ -10,13 +10,29 @@
   {% endfor %}
 {% endmacro %}
 
-{# Botón que pide el plan a la IA. El JavaScript mínimo solo evita pulsarlo dos veces
-   (cada pulsación gasta cuota) y avisa de que tarda. #}
+{# Botón que pide el plan de comidas. El JavaScript mínimo solo evita pulsarlo dos veces
+   y avisa de que está trabajando. #}
 {% macro boton_generar(escrito, texto) %}
 <form method="post" action="/plan/comidas"
       onsubmit="this.querySelector('button').disabled = true; this.querySelector('.espera').hidden = false;">
   {{ campos_ocultos(escrito) }}
   <button type="submit">{{ texto }}</button>
-  <span class="espera motivo" hidden>Generando el plan… puede tardar 1–3 minutos. No cierres la página.</span>
+  <span class="espera motivo" hidden>Preparando el plan…</span>
 </form>
+{% endmacro %}
+
+{# Las 4 preguntas del filtro de seguridad, con lo que ya había marcado el jugador.
+   Las usan el formulario de la semana y la calculadora de pesaje. #}
+{% macro preguntas_filtro(preguntas, datos) %}
+  <table>
+    {% for campo, pregunta in preguntas.items() %}
+    <tr>
+      <td>{{ pregunta }}</td>
+      <td style="white-space: nowrap">
+        <label><input type="radio" name="{{ campo }}" value="si" required{% if datos.get(campo) == "si" %} checked{% endif %}> Sí</label>
+        <label><input type="radio" name="{{ campo }}" value="no"{% if datos.get(campo) == "no" %} checked{% endif %}> No</label>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
 {% endmacro %}

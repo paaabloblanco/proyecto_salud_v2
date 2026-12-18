@@ -10,19 +10,21 @@ Cómo funciona (sin IA):
   5. El resultado pasa por problemas_dia(), la misma verificación de siempre.
 
 montar_semana() elige qué platos van cada día, sin repetir plato dos días seguidos
-si hay alternativa, y monta cada día con montar_dia().
+si hay alternativa, y monta cada día con montar_dia(). Las horas de cada comida las pone
+app/horario.py según las sesiones del día; sin horario, se usa el habitual.
 
 Los límites de ración son una propuesta propia, PENDIENTE DE VALIDAR POR UN DIETISTA-NUTRICIONISTA.
 """
 
 from collections import Counter
 from collections.abc import Iterable
-from datetime import time
 from itertools import combinations, product
 
 from app.catalogo import Catalogo, Grupo, Momento, Plato
+from app.horario import HORARIO_HABITUAL, Horario
 from app.plan import CERO, DiaPlan, Macros, PlanSemana
 from app.reglas import ObjetivoDiaGramos, Rango
+from app.sustitucion import platos_sin_rechazados
 from app.verificacion import NOMBRES_DIAS, problemas_dia
 
 # Tamaños de ración que se prueban: de 0,5 a 1,4 veces la del catálogo, de 0,1 en 0,1.
@@ -35,14 +37,8 @@ PESO_REFERENCIA_KG = 70
 # Los hidratos se consideran justos si están en el 10 % de abajo del rango.
 MARGEN_HIDRATOS = 0.1
 
-# Horas fijas por ahora: colocarlas según las sesiones del día es el siguiente paso.
-HORAS = {
-    Momento.DESAYUNO: time(8, 30),
-    Momento.COMIDA: time(14),
-    Momento.MERIENDA: time(17, 30),
-    Momento.CENA: time(21, 30),
-}
-HORAS_EXTRAS = [time(11), time(23, 15)]   # media mañana y, si hace falta otro, antes de dormir
+# Las comidas principales del día y su hora habitual (sin sesiones).
+HORAS = HORARIO_HABITUAL.horas
 
 
 class DiaImposible(Exception):
@@ -147,6 +143,7 @@ def montar_dia(
     objetivo: ObjetivoDiaGramos,
     peso_kg: float,
     extras: list[Plato] | None = None,
+    horario: Horario = HORARIO_HABITUAL,
 ) -> DiaPlan:
     """Día con esos platos y raciones ajustadas, ya verificado. Solo pone extras si sin ellos
     no se cumple o los hidratos quedan justos. Lanza DiaImposible si no se puede."""
@@ -154,7 +151,8 @@ def montar_dia(
     platos = [adaptar_al_peso(p, peso_kg, grupos) for p in platos]
     extras = [adaptar_al_peso(p, peso_kg, grupos) for p in extras or []]
     reserva = None   # el mejor día que cumple, aunque vaya justo de hidratos
-    for cuantos in range(MAX_EXTRAS + 1):
+    # Tantos extras como huecos libres tenga el horario: si no, zip() perdería platos sin avisar.
+    for cuantos in range(min(MAX_EXTRAS, len(horario.extras)) + 1):
         opciones = []
         for elegidos in combinations(extras, cuantos):
             ajuste = mejor_ajuste(catalogo, platos + list(elegidos), objetivo)
@@ -163,8 +161,8 @@ def montar_dia(
         if not opciones:
             continue
         _, ajustados = min(opciones, key=lambda opcion: opcion[0])
-        horas = [HORAS[p.momento] for p in platos] + HORAS_EXTRAS[:cuantos]
-        comidas = [catalogo.servir(p, hora) for p, hora in zip(ajustados, horas)]
+        horas = [horario.horas[p.momento] for p in platos] + horario.extras[:cuantos]
+        comidas = [catalogo.servir(p, hora) for p, hora in zip(ajustados, horas, strict=True)]
         dia = DiaPlan(comidas=sorted(comidas, key=lambda c: c.hora))
         if problemas_dia(dia, objetivo, "día"):
             continue   # red de seguridad: nunca sale un día sin verificar
@@ -198,14 +196,18 @@ def montar_semana(
     objetivos: list[ObjetivoDiaGramos],
     peso_kg: float,
     rechazados: Iterable[str] = (),
+    horarios: list[Horario] | None = None,
 ) -> PlanSemana:
-    """Plan de 7 días (0 = lunes), cada uno verificado contra su objetivo.
+    """Plan de 7 días (0 = lunes), cada uno verificado contra su objetivo. horarios trae las
+    horas de cada día (app/horario.py, colocar_horas); sin ellos, todos con el habitual.
 
     Cada día prueba las combinaciones de platos en orden (combinaciones_ordenadas) y se queda
     con la primera que cumple. Si solo queda un plato para un momento, se repite: mejor
     repetir que no dar plan. Lanza DiaImposible, con el nombre del día, si no hay solución.
     """
-    disponibles = catalogo.sin_rechazados(set(rechazados))
+    # Los platos con un alimento rechazado se adaptan con su sustituto (app/sustitucion.py);
+    # si no tiene, el plato no se usa.
+    disponibles = platos_sin_rechazados(catalogo, set(rechazados))
     por_momento = [[p for p in disponibles if p.momento is m] for m in HORAS]
     extras = [p for p in disponibles if p.momento is Momento.EXTRA]
     if not all(por_momento):
@@ -214,11 +216,13 @@ def montar_semana(
     dias = []
     ayer: set[str] = set()
     usos: Counter = Counter()
-    # strict=True: si no llegan 7 objetivos es un error de programación y debe saltar.
-    for nombre, objetivo in zip(NOMBRES_DIAS, objetivos, strict=True):
+    if horarios is None:
+        horarios = [HORARIO_HABITUAL] * len(NOMBRES_DIAS)
+    # strict=True: si no llegan 7 objetivos u horarios es un error de programación y debe saltar.
+    for nombre, objetivo, horario in zip(NOMBRES_DIAS, objetivos, horarios, strict=True):
         for combo in combinaciones_ordenadas(por_momento, ayer, usos):
             try:
-                dia = montar_dia(catalogo, list(combo), objetivo, peso_kg, extras)
+                dia = montar_dia(catalogo, list(combo), objetivo, peso_kg, extras, horario)
             except DiaImposible:
                 continue   # esta combinación no llega: se prueba la siguiente
             break

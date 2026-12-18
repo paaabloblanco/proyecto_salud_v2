@@ -14,3 +14,6 @@ __pycache__/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Resultados de scripts de comparación (se rellenan a mano)
+comparacion_sustituciones.csv

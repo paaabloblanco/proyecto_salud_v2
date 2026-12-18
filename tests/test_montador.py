@@ -11,7 +11,13 @@ from app.montador import (
 )
 from app.reglas import REGLAS_POR_DIA, Rango
 from collections import Counter
+from datetime import time
 
+from app.horario import HORARIO_HABITUAL, Horario, colocar_horas
+from app.modelos import Dia, Sesion
+from tests.ayudas import sesion
+
+from app.sustitucion import platos_sin_rechazados
 from app.verificacion import problemas_dia, problemas_plan
 
 CATALOGO = cargar_catalogo()
@@ -184,10 +190,10 @@ def test_respeta_los_rechazados():
 
 
 def test_si_solo_queda_un_plato_lo_repite_en_vez_de_fallar():
-    # Sin ternera solo queda una comida: arroz con pollo.
-    comidas = [p for p in CATALOGO.sin_rechazados({"ternera_picada"}) if p.momento is Momento.COMIDA]
+    # Sin tomate triturado (no tiene sustituto) solo queda una comida: arroz con pollo.
+    comidas = [p for p in platos_sin_rechazados(CATALOGO, {"tomate_triturado"}) if p.momento is Momento.COMIDA]
     assert [p.id for p in comidas] == ["arroz_pollo"]
-    plan = montar_semana(CATALOGO, objetivos_semana(), 70, ["ternera_picada"])
+    plan = montar_semana(CATALOGO, objetivos_semana(), 70, ["tomate_triturado"])
     assert all(PLATOS["arroz_pollo"].nombre in platos_del_dia(d) for d in plan.dias)
 
 
@@ -214,9 +220,17 @@ def test_si_un_dia_no_tiene_solucion_dice_cual(monkeypatch):
 
 
 def test_sin_platos_para_un_momento_da_error_claro():
-    # Pan y avena están en los 3 desayunos.
+    # Pan (sin sustituto) y avena y copos de maíz (sustitutos entre sí) están en los 3 desayunos.
     with pytest.raises(DiaImposible, match="no quedan platos"):
-        montar_semana(CATALOGO, objetivos_semana(), 70, ["pan_blanco", "avena"])
+        montar_semana(CATALOGO, objetivos_semana(), 70, ["pan_blanco", "avena", "cereales_maiz"])
+
+
+def test_quitar_un_alimento_con_sustituto_lo_cambia_en_vez_de_quitar_el_plato():
+    plan = montar_semana(CATALOGO, objetivos_semana(), 70, ["ternera_picada"])
+    nombres = {c.nombre for d in plan.dias for c in d.comidas}
+    alimentos = {a.nombre for d in plan.dias for c in d.comidas for a in c.alimentos}
+    assert any(n.startswith(PLATOS["macarrones_bolonesa"].nombre + " (cambio:") for n in nombres)
+    assert "Carne picada de ternera cocinada" not in alimentos
 
 
 @pytest.mark.parametrize("cuantos", [0, 6, 8])
@@ -237,3 +251,31 @@ def test_combinaciones_ordenadas_a_igualdad_usa_lo_menos_visto():
     desayunos = [PLATOS["tostadas_jamon"], PLATOS["avena_platano"], PLATOS["tostadas_huevo"]]
     orden = combinaciones_ordenadas([desayunos], set(), Counter({"tostadas_jamon": 2, "avena_platano": 1}))
     assert [combo[0].id for combo in orden] == ["tostadas_huevo", "avena_platano", "tostadas_jamon"]
+
+
+# --- horas según las sesiones (app/horario.py) ---
+
+def test_montar_semana_pone_las_horas_de_cada_horario():
+    partido = colocar_horas(Dia(sesiones=[Sesion(**sesion("partido", "18:00", 90, "fuerte"))]))
+    horarios = [partido] + [HORARIO_HABITUAL] * 6
+    plan = montar_semana(CATALOGO, objetivos_semana(), 70, horarios=horarios)
+    lunes = [c.hora for c in plan.dias[0].comidas]
+    assert set(partido.horas.values()) <= set(lunes)
+    assert time(17, 30) not in lunes                     # la merienda se ha movido a las 17:00
+    assert set(HORARIO_HABITUAL.horas.values()) <= {c.hora for c in plan.dias[1].comidas}
+
+
+def test_montar_semana_exige_un_horario_por_dia():
+    with pytest.raises(ValueError):
+        montar_semana(CATALOGO, objetivos_semana(), 70, horarios=[HORARIO_HABITUAL] * 6)
+
+
+def test_sin_huecos_para_extras_no_pierde_platos():
+    # Un horario sin extras: el día que los necesita no puede ponerlos, pero tampoco pierde
+    # ningún plato por el camino (antes zip() los cortaba sin avisar).
+    sin_extras = Horario(horas=HORARIO_HABITUAL.horas, extras=[])
+    try:
+        dia = montar_dia(CATALOGO, DIA, objetivo(TipoDia.CARGA_MUY_ALTA, 90), 90, EXTRAS, sin_extras)
+    except DiaImposible:
+        return   # válido: sin extras no se llega; lo importante es no dar un día a medias
+    assert len(dia.comidas) == 4

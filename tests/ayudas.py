@@ -35,7 +35,9 @@ class ModeloFalso:
     def __init__(self, *respuestas):
         self.respuestas = list(respuestas)
         self.mensajes = []
+        self.esquemas = []
 
-    def generar(self, instrucciones: str, mensaje: str) -> str:
+    def generar(self, instrucciones: str, mensaje: str, esquema: dict | None = None) -> str:
         self.mensajes.append(mensaje)
+        self.esquemas.append(esquema)
         return self.respuestas.pop(0)

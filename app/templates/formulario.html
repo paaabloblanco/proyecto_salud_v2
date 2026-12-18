@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_macros.html" import preguntas_filtro %}
 
 {# Campos de cada sesión: <campo>_<día>_<sesión>. Día 0 = lunes; sesión 0, 1 o 2.
    Los lee datos_semana() en app/formulario.py.
@@ -23,17 +24,7 @@
 <form method="post" action="/plan">
   <h2>Antes de empezar</h2>
   <p class="motivo">Si alguna respuesta es "sí", esta app no es para ti: lo mejor es que te oriente un profesional.</p>
-  <table>
-    {% for campo, pregunta in preguntas.items() %}
-    <tr>
-      <td>{{ pregunta }}</td>
-      <td style="white-space: nowrap">
-        <label><input type="radio" name="{{ campo }}" value="si" required{% if datos.get(campo) == "si" %} checked{% endif %}> Sí</label>
-        <label><input type="radio" name="{{ campo }}" value="no"{% if datos.get(campo) == "no" %} checked{% endif %}> No</label>
-      </td>
-    </tr>
-    {% endfor %}
-  </table>
+  {{ preguntas_filtro(preguntas, datos) }}
 
   <h2>Tu semana</h2>
   <p class="motivo">
@@ -81,4 +72,6 @@
 
   <button type="submit">Calcular objetivos</button>
 </form>
+
+<p><a href="/pesaje">Calculadora de pesaje: ¿cuánto sudas en una sesión?</a></p>
 {% endblock %}

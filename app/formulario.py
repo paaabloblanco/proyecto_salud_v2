@@ -7,9 +7,18 @@ con `or None`, para que Pydantic los trate como "no dado".
 
 from pydantic import ValidationError
 
+from app.filtro import PREGUNTAS
 from app.modelos import Semana
 
 MAX_SESIONES_POR_DIA = 3
+CAMPOS_SESION = ["tipo", "hora", "duracion", "intensidad", "rpe"]
+# Lista CERRADA de campos que se reenvían ocultos de una página a otra. Cualquier otro campo
+# que llegue del navegador se descarta: así nadie puede colar datos que viajen con el plan.
+CAMPOS_SEMANA = (
+    ["peso_kg", *PREGUNTAS]
+    + [f"{c}_{d}_{s}" for d in range(7) for s in range(MAX_SESIONES_POR_DIA) for c in CAMPOS_SESION]
+)
+CAMPO_RECHAZADO = "rechazado"   # puede repetirse: un valor por alimento quitado
 NOMBRES_DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
 
 # Mensajes por campo de la sesión (los de Pydantic salen en inglés y son técnicos).
@@ -83,3 +92,20 @@ def mensajes_de_error(error: ValidationError, huecos: list[list[int]]) -> list[s
         if texto not in mensajes:
             mensajes.append(texto)
     return mensajes
+
+
+def campos_semana(formulario) -> dict[str, str]:
+    """Solo los campos de CAMPOS_SEMANA, como texto. Es lo que se reenvía oculto.
+    No valida ni recorta (recortar podría convertir un valor malo en uno válido): eso lo
+    hacen el filtro y Semana, en cada petición."""
+    return {
+        campo: str(formulario.get(campo))
+        for campo in CAMPOS_SEMANA
+        if formulario.get(campo) is not None
+    }
+
+
+def leer_rechazados(formulario) -> list[str]:
+    """Ids de los alimentos que el jugador ha quitado, sin repetir y en el orden en que llegan.
+    No comprueba que existan: eso lo hace planificar() contra el catálogo."""
+    return list(dict.fromkeys(str(v) for v in formulario.getlist(CAMPO_RECHAZADO)))

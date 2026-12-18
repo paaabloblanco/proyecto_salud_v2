@@ -11,6 +11,7 @@ import sys
 
 from app.catalogo import cargar_catalogo
 from app.montador import DiaImposible, montar_semana
+from app.sustitucion import platos_sin_rechazados
 from app.reglas import REGLAS_POR_DIA
 from app.verificacion import NOMBRES_DIAS
 
@@ -22,7 +23,7 @@ catalogo = cargar_catalogo()
 desconocidos = rechazados - {a.id for a in catalogo.alimentos}
 if desconocidos:
     raise SystemExit(f"Estos alimentos no están en el catálogo: {sorted(desconocidos)}")
-disponibles = catalogo.sin_rechazados(rechazados)
+disponibles = platos_sin_rechazados(catalogo, rechazados)
 
 print("PLATOS DISPONIBLES")
 for plato in disponibles:

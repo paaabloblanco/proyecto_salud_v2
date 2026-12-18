@@ -11,12 +11,14 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 
+from app.catalogo import Peso, cargar_catalogo
 from app.filtro import PREGUNTAS, ResultadoFiltro, evaluar_filtro
-from app.formulario import datos_semana, mensajes_de_error
+from app.formulario import CAMPO_RECHAZADO, campos_semana, datos_semana, leer_rechazados, mensajes_de_error
 from app.hidratacion import BASE_DIARIA, hidratacion_dia
-from app.ia import ErrorIA
 from app.modelos import Semana
-from app.planificador import calcular_objetivos, planificar
+from app.pesaje import MENSAJES_PESAJE, EntradaPesaje, calcular_pesaje, leer_pesaje
+from app.montador import DiaImposible
+from app.planificador import RechazoNoValido, calcular_objetivos, planificar
 from app.verificacion import NOMBRES_DIAS
 
 app = FastAPI(title="Planificador de comidas para futsal")
@@ -36,6 +38,8 @@ plantillas.env.globals["ETIQUETAS_TIPO_DIA"] = {
     "carga_baja": "Carga baja",
     "descanso": "Descanso",
 }
+plantillas.env.globals["PESO_COCINADO"] = Peso.COCINADO
+plantillas.env.globals["CAMPO_RECHAZADO"] = CAMPO_RECHAZADO
 
 MENSAJE_FILTRO_INCOMPLETO = "Responde las 4 preguntas de seguridad antes de continuar."
 
@@ -79,9 +83,8 @@ def comprobar_peticion(request: Request, formulario, escrito: dict):
 
 async def leer_formulario(request: Request):
     formulario = await request.form()
-    # dict normal para las plantillas: solo hace falta un valor por campo.
-    escrito = {clave: str(valor) for clave, valor in formulario.items()}
-    return formulario, escrito
+    # Solo los campos conocidos (lista cerrada): es lo que se reenvía en campos ocultos.
+    return formulario, campos_semana(formulario)
 
 
 @app.post("/plan", response_class=HTMLResponse)
@@ -104,19 +107,70 @@ async def datos_form(request: Request):
 
 @app.post("/plan/comidas", response_class=HTMLResponse)
 async def plan_comidas(request: Request):
-    """Pide el plan de comidas a la IA. La semana llega en campos ocultos: se revalida todo."""
+    """Monta el plan con el catálogo, sin los alimentos rechazados. La semana y los rechazados
+    llegan en campos del formulario: se revalida todo en cada petición."""
     formulario, escrito = await leer_formulario(request)
     semana, respuesta = comprobar_peticion(request, formulario, escrito)
     if respuesta is not None:
         return respuesta
 
+    rechazados = leer_rechazados(formulario)
     contexto = {"semana": semana, "escrito": escrito}
     try:
-        # generar_plan espera a la IA durante minutos SIN await (es código normal, no async).
-        # run_in_threadpool lo ejecuta en otro hilo: mientras, el servidor sigue atendiendo.
-        objetivos, plan = await run_in_threadpool(planificar, semana, [])
-    except ErrorIA as error:
-        contexto |= {"error": str(error), "objetivos": calcular_objetivos(semana)}
-        return plantillas.TemplateResponse(request, "plan.html", contexto, status_code=503)
-    contexto |= {"objetivos": objetivos, "plan": plan}
+        # Tarda ~1 s (prueba muchas combinaciones). run_in_threadpool lo ejecuta en otro hilo:
+        # mientras, el servidor sigue atendiendo a los demás.
+        resultado = await run_in_threadpool(planificar, semana, rechazados)
+    except RechazoNoValido as error:
+        # No se reenvían los rechazados: alguno es inventado. Se empieza sin quitar nada.
+        contexto |= {"error": str(error), "quitados": []}
+        return plantillas.TemplateResponse(request, "plan.html", contexto, status_code=422)
+    except DiaImposible as error:
+        quitados = [cargar_catalogo().alimento(i) for i in rechazados]   # ya comprobados
+        if quitados:
+            consejo = "Prueba a recuperar alguno de los alimentos que has quitado."
+        else:
+            # Sin rechazados, reintentar daría lo mismo: es un límite del catálogo actual.
+            consejo = "Con los platos del catálogo actual no se puede cumplir ese día. Prueba a cambiar la semana."
+        contexto |= {"error": f"{error} {consejo}", "quitados": quitados, "sin_reintento": not quitados}
+        return plantillas.TemplateResponse(request, "plan.html", contexto, status_code=422)
+    contexto |= {"resultado": resultado, "por_nombre": {a.nombre: a for a in resultado.alimentos}}
     return plantillas.TemplateResponse(request, "plan.html", contexto)
+
+
+# --- Calculadora de pesaje (página aparte) ---
+
+@app.get("/pesaje", response_class=HTMLResponse)
+def pesaje_formulario(request: Request):
+    return plantillas.TemplateResponse(request, "pesaje.html", {"datos": {}, "errores": [], "preguntas": PREGUNTAS})
+
+
+@app.post("/pesaje", response_class=HTMLResponse)
+async def pesaje_calcular(request: Request):
+    """Sudor perdido y cuánto reponer. Pasa por el filtro de seguridad, como el plan: da una
+    cifra de líquido e invita a pesarse (decisiones.md, 2026-12-17). Todo se valida en el servidor."""
+    formulario = await request.form()
+    datos = leer_pesaje(formulario)
+    escrito = {k: v for k, v in datos.items() if v is not None}
+    escrito |= {campo: str(formulario.get(campo)) for campo in PREGUNTAS if formulario.get(campo) is not None}
+
+    def pagina(errores, status_code=200, **extra):
+        contexto = {"datos": escrito, "errores": errores, "preguntas": PREGUNTAS} | extra
+        return plantillas.TemplateResponse(request, "pesaje.html", contexto, status_code=status_code)
+
+    # 1. Filtro de seguridad, SIEMPRE antes que nada.
+    resultado = evaluar_filtro(formulario)
+    if resultado is ResultadoFiltro.BLOQUEADO:
+        return plantillas.TemplateResponse(request, "profesional.html")
+    if resultado is ResultadoFiltro.INCOMPLETO:
+        return pagina([MENSAJE_FILTRO_INCOMPLETO], status_code=422)
+    try:
+        entrada = EntradaPesaje.model_validate(datos)
+    except ValidationError as error:
+        errores = []
+        for e in error.errors():
+            campo = e["loc"][0] if e["loc"] else None
+            texto = MENSAJES_PESAJE.get(campo) or e["msg"].removeprefix("Value error, ") + "."
+            if texto not in errores:
+                errores.append(texto)
+        return pagina(errores, status_code=422)
+    return pagina([], resultado=calcular_pesaje(entrada))

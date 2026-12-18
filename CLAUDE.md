@@ -59,6 +59,7 @@ Soy estudiante y estoy aprendiendo Python. El objetivo es que entienda cada piez
 - Los nombres de funciones de librería dímelos directamente; no hace falta que los busque yo.
 - Cada función con lógica lleva su test en pytest.
 - Commits pequeños, con mensajes claros en español.
+- **Antes de cada commit** (desde 2026-12-17): Claude pasa `/code-review` sobre los cambios, explica lo que encuentre y corrige lo que el usuario acepte. Después el usuario hace el commit.
 - Nunca subas secretos: las claves van en `.env`, que está en `.gitignore`.
 - No instales dependencias ni cambies sus versiones sin explicar por qué. No reformatees archivos que no tengan que ver con la tarea. Los commits los hago yo.
 
